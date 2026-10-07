@@ -3,8 +3,10 @@
 > Rangkuman **kondisi proyek saat ini** dibanding requirement draft TA "Rancang Bangun Sistem Inventory
 > Obat Berbasis Web dengan SPK Metode SAW pada Apotek Anugrah Husada" (Bab I–III), untuk bahan
 > review/mentoring dosen pembimbing.
-> Last updated: 2026-09-14 setelah **revisi besar September 2026** (rencana lengkap dan alasan tiap
-> keputusan ada di [docs/rencana-revisi-2026-09.md](docs/rencana-revisi-2026-09.md)).
+> Last updated: 2026-10-03. Revisi besar September 2026 rencana lengkap dan alasan tiap keputusan
+> ada di [docs/rencana-revisi-2026-09.md](docs/rencana-revisi-2026-09.md); revisi lanjutan
+> 1-3 Oktober (pack_price, PPN ke pengaturan, urutan kartu stok, filter tanpa tombol) ada di
+> [docs/analisa-tambahan-2026-09.md](docs/analisa-tambahan-2026-09.md) §18.
 
 ---
 

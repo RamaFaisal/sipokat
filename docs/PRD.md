@@ -6,7 +6,7 @@
 |-------|-------|
 | Versi | 2.0 (Revisi September 2026: batch/FEFO, HPP, PO–RO per faktur, SAW rasio & HPP) |
 | Status | ✅ Implemented rincian keputusan di `docs/rencana-revisi-2026-09.md` |
-| Last updated | 2026-09-14 |
+| Last updated | 2026-10-03 (lihat catatan "Diperbarui 2026-10-03" yang tersebar di dokumen untuk rincian tiap perubahan) |
 | Author | Rama Faisal Muntaha (A11.2022.14082) |
 | Stakeholder | Apotek Anugrah Husada (Demak), Universitas Dian Nuswantoro |
 
@@ -62,7 +62,9 @@ Apotek Anugrah Husada di Demak menghadapi 3 masalah operasional utama dalam peng
 | **Petugas Apotek (Staf Gudang)** | Operasional harian | Catat obat masuk (RO) dengan ED, input batch, catat penjualan (Orders), opname stok | Modul transaksi + view inventory |
 | **Pemilik / Manajer Apotek** | Pengambil keputusan | Lihat dashboard, laporan rekap, hasil SAW, fast/slow moving putuskan restock | View dashboard + laporan + SPK output |
 
-> **Catatan**: Infrastruktur role-based access (Spatie Permission + Filament Shield) sudah terpasang. Setup roles dilakukan terpisah via Filament Shield.
+> **Catatan (diperbarui 2026-10-03)**: role-based access sudah aktif, bukan sekadar terpasang.
+> `RoleSeeder` membuat `admin`/`petugas`/`pemilik` dengan matriks izin Tabel 3.2 sejak 2026-09-27, dan
+> tiap halaman/widget Filament sudah memakai trait Shield.
 
 ---
 
@@ -76,13 +78,13 @@ Apotek Anugrah Husada di Demak menghadapi 3 masalah operasional utama dalam peng
 - **SPK SAW**: 4 kriteria (bobot & scale_rules editable, Σ bobot = 1,000), perhitungan manual + scheduled, peringkat padat, "Buat PO" massal dari ranking
 - **Data riil**: template Excel 4 sheet + importer transaksional (`sipokat:data-riil:*`)
 - **Notifikasi**: scheduled daily check stok min + ED ≤ 90 hari → Filament database notifications
-- **Dashboard**: 5 widget (SAW Top 10, Low Stock, Pending PO, Expiring, Sales Summary 30 hari)
-- **Laporan**: rekap penjualan/pembelian, fast/slow/dead-stock analysis, kartu stok per obat
+- **Dashboard**: 1 kartu statistik (4 angka) + 3 widget tabel sebaris (SAW Top-10, Stok Menipis, Mendekati Kedaluwarsa) + grafik penjualan. Tanpa widget PO terbuka
+- **Laporan**: enam laporan bertab rekap penjualan/pembelian, fast/slow moving, akan kedaluwarsa, rekap stok per obat, pembelian per PBF, hasil stok opname; kartu stok per obat tetap di menu Inventory
 - **Transparansi SAW**: breakdown V_i per obat (nilai mentah → skor → normalisasi → kontribusi tiap kriteria)
 - **Import/Export**: Import obat & supplier via Excel/CSV template, export Receive Order
-- **Pengaturan Umum**: Nama aplikasi, email kontak, telepon, website, tarif PPN (Spatie Laravel Settings)
+- **Pengaturan Umum**: Nama aplikasi, email kontak, telepon, website, tarif PPN satu angka global (Spatie Laravel Settings)
 - Authentication: Laravel auth + Filament login panel
-- **Authorization Policies**: 9 policy classes untuk resource-level access control
+- **Role & Authorization**: admin/petugas/pemilik aktif via Filament Shield; 11 policy class untuk resource-level access control
 
 ### Out of Scope ❌
 - Resep elektronik (e-prescription)
@@ -118,7 +120,9 @@ Apotek Anugrah Husada di Demak menghadapi 3 masalah operasional utama dalam peng
 
 **Pemesanan (Purchase Order):**
 - Auto-number `PO{YYYYMMDD}{XXXX}`; per PBF; dibuat manual atau dari ranking SAW (jumlah bawaan ⌈min_stock ÷ isi⌉ kemasan, harga perkiraan = harga beli terakhir)
-- Baris: obat, kemasan, isi, jumlah kemasan, harga/kemasan → tersimpan juga dalam satuan jual
+- Baris: obat, kemasan, isi, jumlah kemasan, harga/kemasan → tersimpan juga dalam satuan jual. Harga
+  per kemasan ikut disimpan apa adanya (`pack_price`) sejak 2026-10-03, sehingga total dokumen sama
+  persis dengan faktur walau isi kemasan tidak habis dibagi
 - Status turunan dari penerimaan: pending / partial / received; **closed** manual (aksi massal "Tutup PO"); edit/hapus hanya saat pending
 
 **Obat Masuk (Receive Order):**
@@ -146,21 +150,31 @@ Apotek Anugrah Husada di Demak menghadapi 3 masalah operasional utama dalam peng
 ### F-05 Laporan Inventory Otomatis
 **As a** pemilik/manajer, **I want to** generate laporan operasional dalam berbagai sudut pandang.
 
-**Laporan tersedia:**
-1. **Kartu Stok per Obat** (`MedicineStockDetail`) riwayat D/C per obat dengan kolom batch/ED, HPP baris, dan HPP rata-rata berjalan; filter year/month/supplier + export Excel.
-2. **Rekap Penjualan & Pembelian** (`LaporanRekap`) filter periode + tipe (Penjualan / Pembelian / Keduanya), summary cards (total + jumlah transaksi + margin kotor), tabel agregasi per obat (kode, nama, kategori, qty/nilai beli & jual, margin), export Excel berformat dengan total row.
-3. **Fast/Slow Moving / Dead Stock** (`LaporanMoving`) analisis demand bulanan dengan 3 kategori: Fast Moving (top demand), Slow Moving (< 20/bln per Tabel 3.6 proposal), Dead Stock (tanpa transaksi). Multi-sheet Excel export.
-4. **Dashboard Widgets** 5 widget real-time: Top 10 SAW, Low Stock, Pending PO, Expiring Batches, Sales Summary 30 hari.
-5. **Export Receive Order** Filament Exporter (`ReceiveOrderExporter`) untuk data penerimaan barang.
+**Diperbarui 2026-10-03.** Enam laporan, satu menu "Laporan" bertab (bukan enam menu terpisah). Lima di
+antaranya bertabel berhalaman dengan kotak pencarian, filter langsung menghitung ulang tanpa tombol,
+tombol "Muat Ulang" untuk menarik data terbaru, dan ekspor Excel maupun PDF atas seluruh baris (bukan
+hanya yang terlihat di layar):
+
+1. **Rekap Penjualan & Pembelian** (`LaporanRekap`) filter periode + tipe (Penjualan/Pembelian/Keduanya), kartu ringkasan, tabel per obat; kolom mengikuti tipe yang dipilih.
+2. **Fast/Slow Moving** (`LaporanMoving`) Fast Moving, Slow Moving, Dead Stock berdasarkan demand bulanan; jumlah Top N bisa diatur, bukan Top 50 tetap.
+3. **Akan Kedaluwarsa** (`LaporanKedaluwarsa`) batch bersisa per rentang (< 30 s.d. < 360 hari, atau > 360 hari) dan golongan sisa stok.
+4. **Rekap Stok per Obat** (`LaporanStokObat`) stok awal, masuk, keluar, stok akhir per periode.
+5. **Pembelian per PBF** (`LaporanPembelianPbf`) nilai pembelian dikelompokkan per PBF beserta porsinya.
+6. **Hasil Stok Opname** (`LaporanOpname`) riwayat penyesuaian per batch beserta nilai selisihnya.
+
+Kartu Stok per Obat (`MedicineStockDetail`, riwayat D/C per batch dengan HPP berjalan, filter
+tahun/bulan/PBF langsung tanpa tombol) tetap di menu Inventory, bukan di menu Laporan. Export Receive
+Order (`ReceiveOrderExporter`) tetap ada di daftar Penerimaan.
 
 ### F-06 SAW untuk Rekomendasi Prioritas Restock
 **As an** admin, **I want to** menjalankan perhitungan SAW kapan saja dan melihat ranking semua obat.
 - Page **"Hitung Prioritas Restock"** dengan periode permintaan: "Sampai" selalu hari ini (terkunci), "Dari" bawaan 30 hari ke belakang
-- Tombol "Hitung Sekarang" dengan modal konfirmasi → `SawCalculationService::execute()`
+- Tombol **"Muat Ulang"**, tanpa modal konfirmasi, memanggil `SawCalculationService::calculate()`
 - Alternatif = obat aktif dengan ≥ 1 baris kartu stok; yang belum punya riwayat dikecualikan dan dihitung di `excluded_count`
-- Hasil perhitungan tidak disimpan: `calculate()` mengembalikan peringkat di memori, dihitung ulang tiap kali dibaca
+- Hasil perhitungan tidak disimpan: `calculate()` mengembalikan peringkat di memori, dihitung ulang tiap kali dibaca. `calculateCached()` (dipakai halaman & widget dashboard) memakai ulang hasil selama isi `medicines`/`saw_criteria`/agregat kartu stok belum berubah, jadi bukan dihitung ulang tiap render, tapi tetap bukan tabel tersimpan
 - Pre-flight check di service (berlaku juga untuk CLI): tolak jika `Σ weight kriteria aktif ≠ 1.000` atau ada kriteria C1–C4 yang tidak aktif
-- Tanpa command terjadwal: dashboard & halaman SAW memanggil `calculate()` sehingga angkanya selalu terkini
+- Tanpa command terjadwal: dashboard & halaman SAW memanggil `calculate()`/`calculateCached()` sehingga angkanya selalu terkini
+- Tabel mendukung pencarian (kode/nama) dan urut kolom, dievaluasi di dalam closure `records()` supaya tidak membeku di render pertama
 - Aksi massal **"Buat PO dari yang dicentang"** → PO per PBF berisi obat terpilih; obat yang sudah ada di PO terbuka ditandai "sudah dipesan"
 
 ### F-07 Tampilan Hasil Perangkingan Obat
@@ -206,45 +220,56 @@ Apotek Anugrah Husada di Demak menghadapi 3 masalah operasional utama dalam peng
 - **Dev Tools**: Laravel Pail, Laravel Pint, Concurrently (dev server)
 
 ### Folder Structure (key directories)
+
+> **Diperbarui 2026-10-03.** Daftar di bawah sudah diganti ke keadaan sekarang; `MedicineCategories`,
+> `MedicineRacks`, dan `SawCalculations` yang dulu tercantum di sini sudah dihapus (rak dan kategori
+> dikunci tanpa CRUD sejak 2026-09-07, hasil SAW tidak lagi disimpan sejak 2026-09-27).
+
 ```
 app/
 ├── Console/Commands/      sipokat:check-stock-and-expiry
 ├── Filament/
+│   ├── Actions/           ImporSpreadsheet (import Excel + CSV, satu tombol)
 │   ├── Exports/           ReceiveOrderExporter
 │   ├── Imports/           MedicineImporter, SupplierImporter
-│   ├── Pages/             SawCalculation, LaporanRekap, LaporanMoving, MedicineStockDetail, ManageGeneralSettings
-│   ├── Resources/         13 resources (masing-masing punya subdirectory Pages/, Schemas/, Tables/)
-│   │   ├── Medicines/           MedicineResource + Pages + Schemas + Tables + RelationManagers
+│   ├── Pages/             SawCalculation, Laporan{Rekap,Moving,Kedaluwarsa,StokObat,PembelianPbf,Opname},
+│   │                      MedicineStockDetail, ManageGeneralSettings
+│   ├── Resources/         10 resources, masing-masing subdirektori Pages/, Schemas/, Tables/
+│   │   ├── Medicines/           MedicineResource + Pages + Schemas + Tables
 │   │   ├── Suppliers/           SupplierResource + Pages + Schemas + Tables
-│   │   ├── Units/               UnitResource + Pages + Schemas + Tables
-│   │   ├── MedicineCategories/  MedicineCategoriesResource + Pages + Schemas + Tables
-│   │   ├── MedicineRacks/       MedicineRackResource + Pages + Schemas + Tables
-│   │   ├── MedicineStocks/      MedicineStockResource + Pages + Tables
+│   │   ├── Units/                UnitResource + Pages + Schemas + Tables
+│   │   ├── MedicineStocks/       MedicineStockResource + Pages + Tables
 │   │   ├── MedicineStockOpnames/ MedicineStockOpnameResource + Pages + Schemas + Tables
-│   │   ├── PurchaseOrders/      PurchaseOrderResource + Pages + Schemas + Tables
-│   │   ├── ReceiveOrders/       ReceiveOrderResource + Pages + Schemas + Tables
-│   │   ├── Orders/              OrderResource + Pages + Schemas + Tables
-│   │   ├── SawCriterias/        SawCriteriaResource + Pages + Schemas + Tables
-│   │   ├── SawCalculations/     SawCalculationResource + Pages + Tables
-│   │   └── Users/               UserResource + Pages + Schemas + Tables
-│   └── Widgets/           SawTop10, LowStock, PendingPO, Expiring, SalesSummary (5 widget)
+│   │   ├── PurchaseOrders/       PurchaseOrderResource + Pages + Schemas + Tables
+│   │   ├── ReceiveOrders/        ReceiveOrderResource + Pages + Schemas + Tables
+│   │   ├── Orders/               OrderResource + Pages + Schemas + Tables
+│   │   ├── SawCriterias/         SawCriteriaResource + Pages + Schemas + Tables
+│   │   └── Users/                UserResource + Pages + Schemas + Tables
+│   └── Widgets/           RingkasanStatWidget (kartu statistik), SawTop10RestockWidget,
+│                          LowStockMedicinesWidget, ExpiringMedicinesWidget, SalesSummaryWidget
 ├── Http/Controllers/      (minimal, logic di Filament)
-├── Models/                18 model (lihat Data Model di bawah)
-├── Policies/              9 policy classes (Medicine, Supplier, Unit, MedicineCategories, MedicineRack, PurchaseOrder, ReceiveOrder, User, Role)
-├── Settings/              GeneralSettings (app_name, contact_email, contact_phone, website)
-├── Support/               ImporterTemplate (helper generate XLSX/CSV template download)
-└── Services/              StockCardService, SawCalculationService
+├── Models/                15 model (lihat Data Model di bawah)
+├── Policies/              11 policy (Medicine, MedicineStock, MedicineStockOpname, Order, PurchaseOrder,
+│                          ReceiveOrder, Role, SawCriteria, Supplier, Unit, User)
+├── Settings/              GeneralSettings (app_name, contact_email, contact_phone, website, ppn_rate)
+├── Support/               ImporterTemplate, SpreadsheetImporter, BatchBersisa, AmbangEd, Tanggal,
+│                          DocumentNumber, PaginatorRingkas, MenuLaporan, LaporanExcel, TautanWidget
+└── Services/              StockMovementService, StockCardService, SawCalculationService, RealDataImporter
 database/
-├── migrations/            34 migration (master, transaksi, SAW, settings, permissions, imports/exports)
-├── seeders/               UserSeeder, MasterDataSeeder, SawCriteriaSeeder, SpkTestDataSeeder, DatabaseSeeder
-└── settings/              GeneralSettings migration
+├── migrations/            53 migration (master, revisi lapisan & HPP, pengadaan, penjualan/opname FEFO,
+│                          hasil SAW dihapus, peran, satu angka PPN di pengaturan, harga faktur per kemasan)
+├── seeders/               RoleSeeder, UserSeeder, MasterDataSeeder, PbfJatengSeeder, SawCriteriaSeeder,
+│                          MedicineDataSeeder, FakturNpmSeeder, PurchaseOrderSeeder, SimulasiPenjualanSeeder,
+│                          SpkTestDataSeeder, DatabaseSeeder
+└── settings/              migrasi GeneralSettings
 ```
 
-### Data Model (17 model)
+### Data Model (15 model)
 ```
-medicines (code OBT####, unit_id = satuan jual, pack_unit_id + pack_size = kemasan beli, min_stock)
-   ├─ purchase_order_items (pack_unit_id, pack_size, pack_qty, price/satuan jual, qty)
-   ├─ receive_order_items  (jejak kemasan + batch_number, expired_date)
+medicines (code OBT####, unit_id = satuan jual, pack_unit_id + pack_size = kemasan beli, min_stock,
+           status, stock_status; tanpa harga/dosis/foto/deskripsi/rak)
+   ├─ purchase_order_items (pack_unit_id, pack_size, pack_qty, price/satuan jual, pack_price/kemasan, qty)
+   ├─ receive_order_items  (jejak kemasan + pack_price, batch_number, expired_date)
    ├─ order_items (qty, price)
    ├─ medicine_stocks ledger lapisan:
    │     D: batch_number, expired_date, hpp (harga beli/satuan jual), hpp_avg, receive_order_item_id
@@ -253,32 +278,32 @@ medicines (code OBT####, unit_id = satuan jual, pack_unit_id + pack_size = kemas
 suppliers ── purchase_orders (po_number, po_date, status_receive_order: pending|partial|received|closed)
            └─ receive_orders (receive_order_number, invoice_number unik per PBF, receive_date, purchase_order_id nullable)
 
-orders (order_code, order_date, grand_total, note) ── order_items ── medicine_stocks (C, bisa >1 per item)
+orders (order_code, order_date, grand_total, note; tanpa status/pembayaran) ── order_items ── medicine_stocks (C, bisa >1 per item)
 
 medicine_stock_opnames ── medicine_stock_opname_items (layer_stock_id | batch baru) ── medicine_stocks (C/D pada lapisan)
 
-saw_criteria (bobot & skala; hasil perhitungan tidak disimpan)
+saw_criteria (bobot & skala; hasil perhitungan tidak disimpan, tabel saw_calculations/saw_calculation_results sudah dihapus)
 
-medicine_categories (3 golongan), units (master lookup)   ·   general_settings (app_name, kontak, ppn_rate)
+medicine_categories (3 golongan, dikunci tanpa CRUD), units (master lookup) · general_settings (app_name, kontak, ppn_rate)
 
-users ── (FK calculated_by, created_by, received_by di tabel transaksional)
+users ── peran admin/petugas/pemilik (Filament Shield) ── FK calculated_by, created_by, received_by di tabel transaksional
 ```
 
-**Daftar 17 Model:**
-`Medicine`, `MedicineCategories`, `MedicineStock`, `MedicineStockOpname`, `MedicineStockOpnameItem`, `Order`, `OrderItem`, `PurchaseOrder`, `PurchaseOrderItem`, `ReceiveOrder`, `ReceiveOrderItem`, `SawCalculation`, `SawCalculationResult`, `SawCriteria`, `Supplier`, `Unit`, `User`
+**Daftar 15 Model:**
+`Medicine`, `MedicineCategories`, `MedicineStock`, `MedicineStockOpname`, `MedicineStockOpnameItem`, `Order`, `OrderItem`, `PurchaseOrder`, `PurchaseOrderItem`, `ReceiveOrder`, `ReceiveOrderItem`, `SawCriteria`, `Supplier`, `Unit`, `User`. Tidak ada lagi `SawCalculation`/`SawCalculationResult`: hasil SAW dihitung ulang tiap halaman dibuka, tidak disimpan.
 
-**Services:** `StockMovementService` (satu-satunya penulis ledger: receipt/sale/opname + reverse, `replayHpp`), `StockCardService` (pembaca: fisik, tersedia, lapisan, HPP), `SawCalculationService`, `RealDataImporter`.
+**Services:** `StockMovementService` (satu-satunya penulis ledger: receipt/sale/opname + reverse, `replayHpp`), `StockCardService` (pembaca: fisik, tersedia, lapisan, HPP), `SawCalculationService` (`calculate()` tidak menyimpan apa pun, `calculateCached()` memakai ulang hasil selama masukannya belum berubah), `RealDataImporter`.
 
 ### Panel Configuration
 - **Panel ID**: `admin` (path: `/admin`)
 - **Theme**: FilamentAwinTheme (primary: Emerald)
 - **Font**: Poppins (Google Fonts)
 - **Dark Mode**: Disabled
-- **SPA Mode**: Enabled
+- **SPA Mode**: Dimatikan (dicoba lalu dilepas; berdampak pada posisi gulir sidebar, bukan fungsi)
 - **Database Notifications**: Enabled (bell icon header)
 - **Brand Name**: Dinamis dari `GeneralSettings::app_name` (default: "SIPOKAT")
-- **Brand Logo**: `assets/medicineLogo(1).png`
-- **Navigation Groups**: Inventory → Penjualan → Pembelian → Master Data → SPK Restock → Laporan → Manajemen Pengguna
+- **Brand Logo**: `assets/sipokat-hd.png`
+- **Navigation Groups**: Inventory → SPK Restock → Penjualan → Pembelian → Master Data → Manajemen Pengguna
 
 ---
 
@@ -394,13 +419,19 @@ Tabel 3.10 draf proposal memuat konversi terbalik dari Tabel 3.5–3.8. Sistem m
 
 ## 11. Reporting & Analytics
 
+**Diperbarui 2026-10-03.**
+
 | Laporan | Path | Output |
 |---------|------|--------|
-| Kartu Stok per Obat | `app/Filament/Pages/MedicineStockDetail.php` | Detail D/C per batch (batch/ED, HPP baris, HPP rata-rata berjalan) + saldo berjalan, export Excel |
-| Rekap Penjualan & Pembelian | `app/Filament/Pages/LaporanRekap.php` | Summary cards + tabel agregasi 50 top obat + total, export Excel |
-| Fast / Slow / Dead Stock | `app/Filament/Pages/LaporanMoving.php` | 3 kategori dengan filter top N, multi-sheet Excel |
-| Export Receive Order | `app/Filament/Exports/ReceiveOrderExporter.php` | Export data RO (nomor RO, faktur, PO, PBF, tanggal, total) |
-| Dashboard Widgets | `app/Filament/Widgets/` | 5 widget real-time (Top 10 SAW, LowStock, PendingPO, Expiring, SalesSummary) |
+| Kartu Stok per Obat | `app/Filament/Pages/MedicineStockDetail.php` | Riwayat D/C per batch, paling lama di atas, Stok Awal di atas/Stok Akhir di bawah; filter tahun/bulan/PBF langsung tanpa tombol; export Excel |
+| Rekap Penjualan & Pembelian | `app/Filament/Pages/LaporanRekap.php` | Kartu ringkasan + tabel per obat berhalaman dan bisa dicari; kolom mengikuti tipe (Penjualan/Pembelian/Keduanya); export Excel + PDF |
+| Fast / Slow Moving | `app/Filament/Pages/LaporanMoving.php` | Fast Moving, Slow Moving, Dead Stock; Top N bisa diatur; export Excel + PDF |
+| Akan Kedaluwarsa | `app/Filament/Pages/LaporanKedaluwarsa.php` | Batch bersisa per rentang ED dan golongan sisa stok; export Excel + PDF |
+| Rekap Stok per Obat | `app/Filament/Pages/LaporanStokObat.php` | Stok awal/masuk/keluar/akhir per periode; export Excel + PDF |
+| Pembelian per PBF | `app/Filament/Pages/LaporanPembelianPbf.php` | Nilai pembelian per PBF + porsinya; export Excel + PDF |
+| Hasil Stok Opname | `app/Filament/Pages/LaporanOpname.php` | Penyesuaian per batch beserta nilai selisihnya; export Excel + PDF |
+| Export Receive Order | `app/Filament/Exports/ReceiveOrderExporter.php` | Export data RO (nomor RO, faktur, PO, PBF, tanggal, total faktur dari harga per kemasan) |
+| Dashboard Widgets | `app/Filament/Widgets/` | Satu kartu statistik (4 angka) + 3 widget tabel sebaris (SAW Top-10, Stok Menipis, Mendekati Kedaluwarsa, 6 baris masing-masing) + grafik penjualan. Tidak ada widget PO terbuka |
 
 ---
 
@@ -423,8 +454,11 @@ Seeder `SpkTestDataSeeder` (idempotent, lewat `StockMovementService` jalur yang 
 - Penjualan 30 hari terakhir (FEFO), HPP terbentuk dari harga faktur
 - Idempoten via berkas penanda `storage/app/spk-test-data.json`
 
-`DatabaseSeeder` (`migrate --seed`) hanya memuat akun, master data, dan kriteria SAW data demo
-sengaja terpisah. Data riil apotek dimuat lewat `sipokat:data-riil:template` → `sipokat:data-riil:import`.
+**Diperbarui 2026-10-03.** `DatabaseSeeder` (`migrate --seed`) sekarang memuat lebih dari sekadar akun
+dan master: `RoleSeeder`, `UserSeeder`, `MasterDataSeeder`, `PbfJatengSeeder`, `SawCriteriaSeeder`,
+`MedicineDataSeeder` (127 obat riil), `FakturNpmSeeder` (14 faktur NPM), `PurchaseOrderSeeder`, dan
+`SimulasiPenjualanSeeder` (penjualan simulasi) semuanya ikut jalan pada `migrate --seed` biasa.
+Data `SpkTestDataSeeder` (150 obat sintetis) di atas tetap terpisah, dijalankan manual bila perlu.
 
 Run:
 ```bash
@@ -459,11 +493,11 @@ Item yang masih perlu dikerjakan **manual oleh peneliti** (tidak bisa di-generat
 |---|------|--------|--------|
 | 1 | UML Diagrams (Use Case, Activity, Sequence, ERD) | Gambar ulang sesuai skema revisi (lapisan batch, PO–RO per faktur) | ⏳ |
 | 2 | Naskah Bab 1.4, Bab III (Tabel 3.4–3.8, definisi C1–C4, FEFO/HPP), Bab 3.4.4, Bab IV | Ikuti `docs/update-dari-wawancara.md` §3 & `docs/rencana-revisi-2026-09.md` Bagian 7; Winong tidak dicantumkan | ⏳ |
-| 3 | Data riil apotek (kartu stok, faktur) | Isi template `sipokat:data-riil:template`, impor dengan `--dry-run` dulu | ⏳ |
-| 4 | Deploy VPS MySQL + cron | Lihat README "Deployment" | ⏳ |
+| 3 | Data riil apotek (kartu stok, faktur) | 127 obat riil dan 14 faktur NPM dimuat 2026-09-14 lewat `MedicineDataSeeder`/`FakturNpmSeeder` | ✅ |
+| 4 | Deploy VPS MySQL + cron | Lihat `docs/deploy-vps.md` | ⏳ |
 | 5 | Setup Roles & Permissions via Filament Shield | `RoleSeeder`: admin / petugas / pemilik dengan matriks izin Tabel 3.2, ikut `db:seed` | ✅ |
 | 6 | Smoke test browser end-to-end | Alur sudah diuji otomatis (`EndToEndFlowTest`); ulangi manual di browser sebelum sidang | ⏳ |
-| 7 | ~~Write Pest tests~~ | ✅ 137 tes / 1.385 asersi | ✅ |
+| 7 | ~~Write Pest tests~~ | ✅ 257 tes / sekitar 2.000 asersi | ✅ |
 
 ---
 
@@ -490,21 +524,22 @@ Item yang masih perlu dikerjakan **manual oleh peneliti** (tidak bisa di-generat
 Sistem dianggap memenuhi requirement TA jika:
 
 - [x] F-01 sampai F-08 semua terimplementasi
-- [x] Algoritma SAW persis match Bab 3.4.3 dengan normalisasi baku (min/X cost, X/max benefit), Σ bobot = 1,000 divalidasi di service
-- [x] 4 kriteria + skala hasil wawancara (C1 rasio stok÷min, C4 HPP) Tabel 3.4–3.8 naskah mengikuti sistem
+- [x] Algoritma SAW persis match normalisasi baku (min/X cost, X/max benefit), Σ bobot = 1,000 divalidasi di service, peringkat padat
+- [ ] 4 kriteria + skala hasil wawancara (C1 rasio stok÷min, C4 HPP) cocok di **sistem**; **naskah Bab III (Tabel 3.5/3.6/3.8 dan contoh hitungan) belum ditulis ulang, masih skala lama** per audit 2026-10-03
 - [x] Kartu stok per batch, HPP rata-rata bergerak, penjualan FEFO, opname per batch prasyarat agar C1/C3/C4 benar
-- [x] PO per PBF (juga dari ranking SAW) dan RO satu per faktur dengan konversi kemasan
+- [x] PO per PBF (juga dari ranking SAW) dan RO satu per faktur dengan konversi kemasan, harga per kemasan tersimpan apa adanya
 - [x] Notifikasi otomatis berjalan (terdaftar di scheduler)
-- [x] Laporan rekap + fast/slow moving + kartu stok, export Excel & PDF
+- [x] Enam laporan bertab (rekap, fast/slow moving, akan kedaluwarsa, rekap stok per obat, pembelian per PBF, hasil stok opname) + kartu stok, export Excel & PDF
 - [x] Transparansi SAW lewat breakdown V_i per obat (snapshot historis dihapus 2026-09-27)
 - [x] Tech stack: Laravel 12 + Filament 4 + MySQL 8 + Tailwind CSS 4; zona waktu Asia/Jakarta
-- [x] Data demo 150 obat (jalur service) + template & importer data riil
+- [x] Data demo 150 obat (jalur service) + data riil 127 obat + template & importer data riil
 - [x] Import obat & supplier via Excel/CSV; export Receive Order
-- [x] Pengaturan umum aplikasi (brand name, kontak, PPN)
-- [x] Policy classes untuk authorization; `User implements FilamentUser`
-- [x] 84 tes Pest (826 asersi) termasuk alur ujung-ke-ujung lewat halaman Filament
+- [x] Pengaturan umum aplikasi (brand name, kontak, PPN satu angka)
+- [x] Policy classes untuk authorization; `User implements FilamentUser`; role admin/petugas/pemilik aktif via Filament Shield
+- [x] 257 tes Pest (sekitar 2.000 asersi, berubah antar-jalankan karena ada tes berdata acak) termasuk alur ujung-ke-ujung lewat halaman Filament
 
-**Status: ✅ ALL ACCEPTANCE CRITERIA MET (updated 2026-09-14)**
+**Status: hampir seluruhnya terpenuhi, satu kriteria tertunda di naskah (lihat baris bertanda [ ] di atas)
+(updated 2026-10-03)**
 
 ---
 

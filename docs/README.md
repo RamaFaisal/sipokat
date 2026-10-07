@@ -19,8 +19,8 @@ bulan, sisa kedaluwarsa, dan harga pokok persediaan.
 - **Stok Opname per batch**: hitung fisik tiap batch, selisih menjadi penyesuaian pada batch itu sekaligus jalur retur/pemusnahan obat kedaluwarsa.
 - **SPK SAW**: bobot dan skala konversi 1–5 dapat diubah admin (Σ bobot harus 1,000), peringkat padat ("Tingkat"), tanda "sudah dipesan", aksi massal **Buat PO** dari ranking, dan rincian perhitungan V per obat. Peringkat dihitung langsung saat halaman/dashboard dibuka sehingga selalu mencerminkan kondisi terkini (tanpa snapshot tersimpan).
 - **Notifikasi** harian stok di bawah batas minimum dan batch yang mendekati kedaluwarsa.
-- **Dashboard**: Top-10 prioritas restock, stok kritis, PO terbuka, batch mendekati ED, grafik penjualan.
-- **Laporan**: kartu stok (per batch + HPP), rekap penjualan/pembelian, fast/slow/dead moving Excel & PDF.
+- **Dashboard**: satu kartu statistik (4 angka), tiga widget sebaris (stok menipis, batch mendekati ED, Top-10 prioritas restock, 6 baris masing-masing) dan grafik penjualan.
+- **Laporan**: satu menu bertab enam laporan rekap penjualan/pembelian, fast/slow moving, akan kedaluwarsa, rekap stok per obat, pembelian per PBF, hasil stok opname semuanya bisa dicari, berhalaman, dan diekspor Excel/PDF. Kartu stok per obat (per batch + HPP) tetap di menu Inventory.
 - **Data riil**: template Excel 4 sheet dan importer (`sipokat:data-riil:*`).
 
 ### Kriteria SAW
@@ -57,7 +57,7 @@ cp .env.example .env
 php artisan key:generate
 # .env: DB_CONNECTION=mysql, DB_DATABASE=sipokat, DB_USERNAME, DB_PASSWORD
 
-# 3. Migrasi + master data + kriteria SAW
+# 3. Migrasi + role & akun, master data, kriteria SAW, dan contoh data riil/transaksi simulasi
 php artisan migrate --seed
 
 # 4. (Opsional) data demo 150 obat
@@ -69,8 +69,9 @@ npm run build      # atau: npm run dev
 php artisan serve  # panel: http://localhost:8000/admin
 ```
 
-Akun awal dari `UserSeeder`; setelah itu buat role lewat menu **Roles** (Filament Shield):
-`php artisan shield:generate --all` bila permission belum ada.
+`migrate --seed` sudah membuat peran `admin`/`petugas`/`pemilik` beserta izinnya lewat `RoleSeeder`
+(yang juga memanggil `shield:generate` sendiri) dan akun awal lewat `UserSeeder`. Tidak perlu
+menjalankan `shield:generate` manual kecuali menambah Resource baru di luar seeder ini.
 
 ## Data Riil Apotek
 
@@ -101,19 +102,24 @@ Cek dengan `php artisan schedule:list`.
 
 ```bash
 composer test
-# atau
-php artisan test
 ```
 
+`composer test` memanggil `php artisan test`, keduanya perintah yang sama, bukan dua pilihan berbeda.
 Suite Pest memakai SQLite in-memory (`phpunit.xml`). Kalau `pdo_sqlite` tidak aktif di php.ini:
 `php -d extension=pdo_sqlite -d extension=sqlite3 vendor/pestphp/pest/bin/pest`.
+
+Di Windows/Laragon, `php` biasanya tidak ada di PATH: pakai path lengkap ke `php.exe` di folder bin
+Laragon untuk kedua perintah di atas. Jangan pakai `php artisan tinker` tersangkut prompt interaktif
+yang tidak bisa dijawab lewat skrip maupun agen otomatis.
 
 ## Deployment (VPS + MySQL)
 
 Repo menyertakan `nixpacks.toml` (PHP 8.4 + Composer). Di produksi pastikan:
 
 - `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, koneksi MySQL
-- `php artisan migrate --force` dan `php artisan db:seed --class=SawCriteriaSeeder --force` saat rilis pertama
+- `php artisan migrate --force --seed` saat rilis pertama (bukan `migrate --force` saja): tanpa
+  `--seed`, `RoleSeeder`/`UserSeeder` tidak ikut jalan dan instalasi bisa berakhir tanpa satu pun akun
+  yang bisa login, karena panel mewajibkan role di luar `APP_ENV=local`. Rincian di `docs/deploy-vps.md`
 - `npm run build`, `php artisan optimize`
 - Cron `schedule:run` aktif
 - Zona waktu aplikasi sudah `Asia/Jakarta` (`config/app.php`); samakan zona waktu MySQL/server
