@@ -27,13 +27,13 @@ Halaman login menampilkan formulir autentikasi berupa isian email dan kata sandi
 
 ### 4.1.2 Pengelolaan Data Master (F-02)
 
-Modul ini digunakan untuk mengelola data obat serta data pendukung seperti supplier, kategori, rak, dan satuan. Tampilan pengelolaan data obat ditunjukkan pada Gambar 4.2.
+Modul ini digunakan untuk mengelola data obat serta data pendukung berupa pedagang besar farmasi (PBF) dan satuan. Tampilan pengelolaan data obat ditunjukkan pada Gambar 4.2.
 
 【Sisipkan gambar di sini】
 
 **Gambar 4. 2. Halaman Pengelolaan Data Obat**
 
-Halaman pengelolaan data obat menyediakan fungsi tambah, ubah, hapus, dan lihat data obat. Setiap obat memiliki kode yang dibuat otomatis oleh sistem serta atribut seperti nama, kategori, satuan, rak penyimpanan, harga beli, harga jual, dan batas stok minimum. Selain data obat, modul ini juga mengelola data pendukung berupa supplier, kategori, rak, dan satuan. Sistem menyediakan fitur impor data obat melalui berkas Excel untuk mempercepat pemasukan data dalam jumlah banyak.
+Halaman pengelolaan data obat menyediakan fungsi tambah, ubah, hapus, dan lihat data obat. Setiap obat memiliki kode yang dibuat otomatis oleh sistem (format `OBT####`) serta lima isian utama, yaitu nama, kategori, satuan jual (satuan yang dipakai pada kartu stok), kemasan beli dari PBF beserta isinya (mis. 1 Box berisi 100 satuan jual), dan batas stok minimum. Kategori dikunci pada tiga golongan sesuai data apotek, yaitu Obat Bebas, Obat Keras, dan Alat Kesehatan, tanpa fitur tambah/ubah/hapus kategori. Selain data obat, modul ini juga mengelola data pendukung berupa PBF dan satuan. Sistem menyediakan fitur impor data obat melalui berkas Excel untuk mempercepat pemasukan data dalam jumlah banyak.
 
 ### 4.1.3 Pencatatan Obat Masuk (F-03)
 
@@ -73,7 +73,7 @@ Modul laporan menyajikan rekap data inventory secara otomatis. Tampilan laporan 
 
 **Gambar 4. 6. Halaman Laporan Inventory**
 
-Modul laporan menyajikan beberapa jenis laporan inventory secara otomatis. Laporan yang tersedia meliputi kartu stok per obat, rekap penjualan dan pembelian dalam periode tertentu, serta analisis obat cepat laku (fast moving), lambat laku (slow moving), dan tidak bergerak (dead stock). Setiap laporan dilengkapi ringkasan dan dapat diekspor ke berkas Excel untuk keperluan dokumentasi maupun pelaporan kepada pemilik apotek.
+Modul laporan menyajikan enam jenis laporan dalam satu menu bertab, yaitu rekap penjualan/pembelian, obat cepat laku dan lambat laku (fast/slow moving), obat akan kedaluwarsa, rekap stok per obat, pembelian per PBF, dan hasil stok opname. Setiap laporan bisa dicari dan berhalaman, serta dapat diekspor ke berkas Excel atau PDF untuk keperluan dokumentasi maupun pelaporan kepada pemilik apotek. Kartu stok per obat (per batch beserta HPP-nya) ditempatkan pada menu Inventory, terpisah dari menu Laporan, karena lebih sering diakses untuk operasional harian.
 
 ### 4.1.7 Pengelolaan Kriteria dan Bobot SAW (F-06)
 
@@ -93,7 +93,7 @@ Modul perhitungan menjalankan proses SAW dan menampilkan hasil perangkingan prio
 
 **Gambar 4. 8. Halaman Perhitungan dan Hasil Perangkingan SAW**
 
-Halaman perhitungan prioritas restock digunakan untuk menjalankan proses SAW. Pengguna menentukan periode perhitungan kemudian menekan tombol hitung, dan sebelum diproses sistem memeriksa bahwa total bobot kriteria sama dengan 1. Sistem selanjutnya memproses seluruh obat dan menampilkan hasil perangkingan yang diurutkan berdasarkan nilai preferensi (Vi) dari tertinggi ke terendah. Setiap baris dilengkapi fitur detail perhitungan yang menampilkan langkah konversi, normalisasi, dan penjumlahan terbobot per obat, serta terdapat riwayat perhitungan untuk keperluan audit.
+Halaman perhitungan prioritas restock digunakan untuk menjalankan proses SAW. Pengguna menentukan periode perhitungan kemudian menekan tombol "Muat Ulang", dan sebelum diproses sistem memeriksa bahwa total bobot kriteria sama dengan 1. Sistem selanjutnya memproses seluruh obat dan menampilkan hasil perangkingan padat yang diurutkan berdasarkan nilai preferensi (Vi) dari tertinggi ke terendah, lengkap dengan tanda obat yang sudah ada di pesanan pembelian terbuka. Setiap baris dilengkapi fitur detail perhitungan yang menampilkan langkah konversi, normalisasi, dan penjumlahan terbobot per obat. Perhitungan dijalankan langsung atas kondisi stok, penjualan, dan HPP terkini setiap kali halaman dibuka, tanpa disimpan sebagai riwayat; hasilnya memakai ulang cache aplikasi selama data masukannya belum berubah, sehingga tidak dihitung ulang dari awal pada setiap tampilan.
 
 ### 4.1.9 Dashboard
 
@@ -103,7 +103,7 @@ Dashboard menyajikan ringkasan informasi penting dalam bentuk widget. Tampilan d
 
 **Gambar 4. 9. Halaman Dashboard**
 
-Dashboard menampilkan ringkasan informasi penting dalam bentuk widget. Widget yang tersedia meliputi sepuluh obat prioritas restock teratas berdasarkan hasil SAW, daftar obat dengan stok menipis, daftar batch obat yang mendekati kedaluwarsa, daftar pesanan pembelian yang belum selesai, serta ringkasan penjualan dalam periode terakhir. Dashboard memberikan gambaran cepat mengenai kondisi inventory sebagai dasar pengambilan keputusan.
+Dashboard menampilkan satu kartu statistik berisi empat angka ringkasan, diikuti tiga widget sebaris dengan tinggi yang sama, yaitu obat dengan stok menipis, batch obat yang mendekati kedaluwarsa, dan prioritas restock teratas berdasarkan hasil SAW. Ketiga widget menampilkan 6 baris paling mendesak tanpa kotak pencarian, judulnya tertaut ke menu terkait, dan tiap baris tertaut ke kartu stok obat yang bersangkutan. Grafik penjualan ditampilkan di bagian bawah dashboard. Dashboard memberikan gambaran cepat mengenai kondisi inventory sebagai dasar pengambilan keputusan.
 
 ## 4.2 Hasil Perhitungan SAW dengan Data Aktual
 
@@ -111,22 +111,22 @@ Subbab ini menyajikan hasil perhitungan SAW menggunakan data aktual obat di Apot
 
 ### 4.2.1 Data Obat Aktual
 
-Data nilai awal obat diperoleh melalui studi dokumentasi di Apotek Anugrah Husada, meliputi jumlah stok, tingkat permintaan per bulan, sisa masa kedaluwarsa, dan harga beli. Sebagian data disajikan sebagai contoh pada Tabel 4.1, sedangkan seluruh data diproses oleh sistem.
+Data nilai awal obat diperoleh melalui studi dokumentasi di Apotek Anugrah Husada, meliputi rasio stok terhadap batas minimum, tingkat permintaan per bulan, sisa masa kedaluwarsa dari batch terjauh yang masih bersisa, dan HPP rata-rata bergerak. Sebagian data disajikan sebagai contoh pada Tabel 4.1, sedangkan seluruh data diproses oleh sistem.
 
 **Tabel 4.1. Data Nilai Awal Obat (Data Aktual)**
 
-| Kode | Nama Obat | Stok | Permintaan/Bulan | Sisa ED (Hari) | Harga Beli (Rp) |
+| Kode | Nama Obat | Rasio Stok | Permintaan/Bulan | Sisa ED Terjauh (Hari) | HPP (Rp) |
 |---|---|:---:|:---:|:---:|:---:|
 | 【A1】 | 【nama obat】 | 【…】 | 【…】 | 【…】 | 【…】 |
 | 【…】 | 【…】 | 【…】 | 【…】 | 【…】 | 【…】 |
 
 ### 4.2.2 Hasil Perangkingan oleh Sistem
 
-Setelah data dimasukkan, sistem memproses seluruh obat secara otomatis melalui tahapan konversi, normalisasi, dan perhitungan nilai preferensi, kemudian mengurutkannya. Hasil perangkingan prioritas restock (menampilkan sepuluh obat prioritas teratas) disajikan pada Tabel 4.2.
+Setelah data dimasukkan, sistem memproses seluruh obat secara otomatis melalui tahapan konversi, normalisasi, dan perhitungan nilai preferensi, kemudian mengurutkannya dengan peringkat padat. Hasil perangkingan prioritas restock (menampilkan sepuluh obat prioritas teratas) disajikan pada Tabel 4.2.
 
 **Tabel 4.2. Hasil Perangkingan Prioritas Restock oleh Sistem (Data Aktual)**
 
-| Peringkat | Kode | Nama Obat | Stok (C1) | Permintaan (C2) | Sisa ED (C3) | Harga (C4) | Nilai Vi |
+| Tingkat | Kode | Nama Obat | Rasio Stok (C1) | Permintaan (C2) | Sisa ED (C3) | HPP (C4) | Nilai Vi |
 |:---:|:---:|---|:---:|:---:|:---:|:---:|:---:|
 | 1 | 【…】 | 【…】 | 【…】 | 【…】 | 【…】 | 【…】 | 【…】 |
 | 2 | 【…】 | 【…】 | 【…】 | 【…】 | 【…】 | 【…】 | 【…】 |
@@ -166,7 +166,7 @@ Berdasarkan hasil implementasi, perhitungan SAW, dan pengujian, berikut pembahas
 
 **3. Pemantauan stok dan kedaluwarsa otomatis.** 【Bahas bagaimana sistem memantau stok menipis dan kedaluwarsa serta memberi notifikasi, dengan bukti dari subbab 4.1.5.】
 
-**Keterbatasan sistem.** Sebagai catatan, terdapat beberapa keterbatasan yang diketahui, yaitu konversi skala kriteria masih menggunakan rentang diskrit 1 sampai 5, pemantauan kedaluwarsa menggunakan pendekatan FEFO tanpa pencatatan stok per batch secara penuh, serta pemisahan hak akses per peran yang masih berupa rancangan dan belum diaktifkan. Keterbatasan ini menjadi dasar bagi saran pengembangan pada Bab V.
+**Keterbatasan sistem.** Sebagai catatan, terdapat beberapa keterbatasan yang diketahui, yaitu konversi skala kriteria masih menggunakan rentang diskrit 1 sampai 5, dan penjualan belum mencakup resep elektronik maupun *point of sale*. Pencatatan stok sudah per batch lengkap dengan HPP rata-rata bergerak dan alokasi penjualan FEFO, dan pemisahan hak akses per peran (Admin, Petugas, Pemilik) sudah aktif sejak tahap pengembangan, bukan lagi keterbatasan. Keterbatasan yang tersisa menjadi dasar bagi saran pengembangan pada Bab V.
 
 ---
 
@@ -182,8 +182,8 @@ Berdasarkan hasil penelitian, dapat disimpulkan sebagai berikut.
 
 ## 5.2 Saran
 
-1. Bagi Apotek Anugrah Husada, disarankan mengaktifkan pemisahan hak akses per peran (Admin, Petugas, Pemilik) yang infrastrukturnya telah tersedia pada sistem.
-2. Bagi pengembangan sistem selanjutnya, disarankan menambahkan pencatatan stok per batch agar pemantauan kedaluwarsa lebih akurat, memperhalus skala penilaian kriteria, serta mempertimbangkan integrasi dengan resep elektronik atau *point of sale* yang saat ini berada di luar batasan masalah.
+1. Bagi Apotek Anugrah Husada, disarankan memanfaatkan pemisahan hak akses per peran (Admin, Petugas, Pemilik) yang sudah aktif pada sistem untuk membagi tanggung jawab operasional sehari-hari.
+2. Bagi pengembangan sistem selanjutnya, disarankan memperhalus skala penilaian kriteria agar lebih adaptif terhadap perubahan skala bisnis apotek, serta mempertimbangkan integrasi dengan resep elektronik atau *point of sale* yang saat ini berada di luar batasan masalah.
 3. Bagi peneliti lain, disarankan melakukan penelitian lanjutan, misalnya membandingkan metode SAW dengan metode lain seperti WP atau TOPSIS menggunakan data apotek yang sama untuk mengukur konsistensi hasil perangkingan.
 
 ---

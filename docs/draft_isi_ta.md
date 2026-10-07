@@ -2,7 +2,9 @@
 
 > Dokumen isi TA versi kerja disusun bertahap dari judul hingga Bab V, menyesuaikan sistem Sipokat yang sudah dibangun.
 > Pendamping: `perbaikan_skripsi.md` (checklist revisi) dan `instrumen_pengumpulan_data.md` (alat ambil data lapangan).
-> Terakhir diperbarui: 2026-07-17.
+> Terakhir diperbarui: 2026-10-03 (Tabel 3.5, 3.6, 3.8 dan contoh 3.4.4 disesuaikan ke skala
+> `SawCriteriaSeeder.php`/`CLAUDE.md` §4 serta Tabel 3.2 ke peran yang sudah aktif; lihat
+> `docs/revisi-penulisan-bab1-3.md` butir 9-11).
 
 ---
 
@@ -256,7 +258,7 @@ Tahap perencanaan merupakan bagian dari fase *planning* yang bertujuan menentuka
 
 ### 3.3.1 Analisis Kebutuhan Pengguna
 
-Analisis kebutuhan pengguna dilakukan untuk menentukan kebutuhan setiap pengguna sistem berdasarkan peran dan tanggung jawabnya dalam pengelolaan inventory obat. Rancangan hak akses pengguna disajikan pada Tabel 3.2.
+Analisis kebutuhan pengguna dilakukan untuk menentukan kebutuhan setiap pengguna sistem berdasarkan peran dan tanggung jawabnya dalam pengelolaan inventory obat. Hak akses pengguna yang sudah berjalan pada sistem disajikan pada Tabel 3.2.
 
 **Tabel 3.2. Analisis Kebutuhan Pengguna**
 
@@ -266,7 +268,7 @@ Analisis kebutuhan pengguna dilakukan untuk menentukan kebutuhan setiap pengguna
 | 2 | Petugas Apotek | Akses terbatas sesuai operasional | Mengelola data obat masuk dan obat keluar, melihat stok dan masa kedaluwarsa, serta menjalankan proses perhitungan SPK. |
 | 3 | Pemilik atau Manajer | Akses monitoring dan keputusan | Melihat laporan inventory, hasil rekomendasi SPK, dan informasi pendukung keputusan restock. |
 
-Pembagian peran pada Tabel 3.2 merupakan rancangan hak akses. Infrastruktur pengaturan hak akses berbasis peran telah disediakan pada sistem melalui Spatie Permission dan Filament Shield, sehingga pemisahan hak akses tersebut dapat diaktifkan pada tahap konfigurasi lanjutan sesuai kebutuhan apotek.
+Pembagian peran pada Tabel 3.2 sudah diterapkan dan aktif pada sistem melalui Spatie Permission dan Filament Shield: Admin memiliki akses penuh, Petugas Apotek dapat mengelola transaksi dan menjalankan perhitungan SPK namun hanya membaca master data, sedangkan Pemilik atau Manajer hanya dapat melihat laporan, hasil SPK, dan memuat ulang perhitungan prioritas restock tanpa mengubah data apa pun.
 
 ### 3.3.2 Analisis Kebutuhan Fungsional
 
@@ -367,45 +369,45 @@ Kriteria yang digunakan dalam proses pengambilan keputusan ditetapkan sebagai da
 
 | Kode | Nama Kriteria | Jenis Kriteria | Keterangan | Bobot |
 |---|---|---|---|:---:|
-| C1 | Stok | Cost | Semakin sedikit semakin prioritas | 0,30 |
+| C1 | Rasio Stok | Cost | Semakin kecil rasio terhadap batas minimum semakin prioritas | 0,30 |
 | C2 | Permintaan | Benefit | Semakin tinggi semakin prioritas | 0,30 |
 | C3 | Kedaluwarsa | Cost | Semakin dekat semakin prioritas | 0,20 |
-| C4 | Harga | Cost | Semakin murah semakin prioritas | 0,20 |
+| C4 | Harga Pokok (HPP) | Cost | Semakin murah semakin prioritas | 0,20 |
 | | | | **Total** | **1,00** |
 
 Setiap nilai mentah kriteria selanjutnya dikonversi ke dalam skala penilaian 1 sampai 5. Konversi disusun dengan arah natural, yaitu nilai mentah yang makin besar memperoleh skor yang makin besar. Adapun arah prioritas untuk kriteria *cost* (stok, kedaluwarsa, dan harga) tidak dibalik pada tabel skala, melainkan diterapkan pada tahap normalisasi melalui rumus *cost* Min/X sebagaimana dibahas pada subbab 3.4.3. Ketentuan skala penilaian untuk masing-masing kriteria diuraikan sebagai berikut.
 
-**1. Jumlah Stok Obat (C1)**
+**1. Rasio Stok terhadap Batas Minimum (C1)**
 
-Jumlah stok obat menunjukkan banyaknya obat yang tersedia di gudang apotek pada saat perhitungan dilakukan. Kriteria ini bersifat *cost* karena obat dengan stok yang lebih sedikit lebih diprioritaskan untuk pengadaan. Apotek menggunakan batas stok minimum sebesar 10 unit sebagai acuan kewaspadaan, dengan satuan per strip atau per botol. Ketentuan skala jumlah stok disajikan pada Tabel 3.5.
+Rasio stok menunjukkan perbandingan antara jumlah stok obat yang masih tersedia (belum kedaluwarsa) dengan batas stok minimum obat tersebut, bukan jumlah stok mutlak. Setiap obat memiliki batas minimum yang berbeda sesuai kebutuhannya masing-masing, bawaan 20 untuk satuan strip dan mengikuti isi kemasan beli untuk satuan lain, sehingga obat dengan satuan jual yang berbeda tetap dinilai secara adil terhadap batas kewaspadaannya sendiri. Kriteria ini bersifat *cost* karena obat dengan rasio yang lebih kecil, artinya stoknya mendekati atau sudah di bawah batas minimum, lebih diprioritaskan untuk pengadaan. Ketentuan skala rasio stok disajikan pada Tabel 3.5.
 
-**Tabel 3.5. Skor Jumlah Stok Obat**
+**Tabel 3.5. Skor Rasio Stok terhadap Batas Minimum**
 
-| No | Jumlah Stok | Nilai |
+| No | Rasio Stok Tersedia ÷ Batas Minimum | Nilai |
 |---|---|:---:|
-| 1 | ≤ 10 | 1 |
-| 2 | 11 sampai 30 | 2 |
-| 3 | 31 sampai 60 | 3 |
-| 4 | 61 sampai 100 | 4 |
-| 5 | > 100 | 5 |
+| 1 | ≤ 1,00 | 1 |
+| 2 | 1,01 sampai 2,00 | 2 |
+| 3 | 2,01 sampai 3,50 | 3 |
+| 4 | 3,51 sampai 5,00 | 4 |
+| 5 | ≥ 5,01 | 5 |
 
 **2. Tingkat Permintaan (C2)**
 
-Tingkat permintaan didasarkan pada data transaksi penjualan obat selama satu bulan dan menunjukkan seberapa sering suatu obat dibutuhkan. Kriteria ini bersifat *benefit* karena semakin tinggi tingkat permintaan, semakin besar kemungkinan obat tersebut perlu diprioritaskan untuk pengadaan. Batas tingkat permintaan yang ditentukan adalah 20 transaksi per bulan. Ketentuan skala tingkat permintaan disajikan pada Tabel 3.6.
+Tingkat permintaan didasarkan pada jumlah satuan jual yang terjual dalam periode perhitungan, diproyeksikan ke 30 hari, dan menunjukkan seberapa sering suatu obat dibutuhkan. Kriteria ini bersifat *benefit* karena semakin tinggi tingkat permintaan, semakin besar kemungkinan obat tersebut perlu diprioritaskan untuk pengadaan. Ketentuan skala tingkat permintaan disajikan pada Tabel 3.6.
 
 **Tabel 3.6. Skor Tingkat Permintaan Obat**
 
-| No | Tingkat Permintaan per Bulan | Nilai |
+| No | Permintaan per Bulan (satuan jual) | Nilai |
 |---|---|:---:|
-| 1 | > 80 | 5 |
-| 2 | 61 sampai 80 | 4 |
-| 3 | 41 sampai 60 | 3 |
-| 4 | 20 sampai 40 | 2 |
-| 5 | < 20 | 1 |
+| 1 | ≤ 10 | 1 |
+| 2 | 11 sampai 30 | 2 |
+| 3 | 31 sampai 65 | 3 |
+| 4 | 66 sampai 100 | 4 |
+| 5 | ≥ 101 | 5 |
 
 **3. Masa Kedaluwarsa (C3)**
 
-Masa kedaluwarsa menunjukkan sisa waktu yang masih aman hingga tanggal kedaluwarsa obat, dihitung dari jumlah hari antara tanggal perhitungan dan tanggal kedaluwarsa. Kriteria ini bersifat *cost* karena obat dengan masa kedaluwarsa yang lebih dekat harus lebih diprioritaskan dalam pengelolaan persediaan. Batas minimal masa kedaluwarsa yang ditentukan adalah 90 hari, mengikuti aturan retur dari pedagang besar farmasi (PBF). Ketentuan skala masa kedaluwarsa disajikan pada Tabel 3.7.
+Masa kedaluwarsa menunjukkan sisa hari hingga tanggal kedaluwarsa dari batch stok yang ED-nya **paling jauh** di antara batch yang masih bersisa untuk obat tersebut, bukan batch yang paling dekat ED-nya. Batch terdekat memang akan habis lebih dulu karena alokasi penjualan mengikuti urutan ED terdekat (*First Expired First Out*), sehingga yang menunjukkan kapan obat itu benar-benar harus dipesan ulang adalah sisa umur batch terakhirnya. Obat dengan stok tersedia 0 diberi nilai 0 hari, supaya tetap mendapat skor 1 (paling mendesak) dan tidak kehilangan kriteria ini. Kriteria ini bersifat *cost* karena obat dengan sisa masa kedaluwarsa yang lebih pendek harus lebih diprioritaskan dalam pengelolaan persediaan. Ketentuan skala masa kedaluwarsa disajikan pada Tabel 3.7.
 
 **Tabel 3.7. Skor Masa Kedaluwarsa Obat**
 
@@ -417,19 +419,19 @@ Masa kedaluwarsa menunjukkan sisa waktu yang masih aman hingga tanggal kedaluwar
 | 4 | 366 sampai 730 | 4 |
 | 5 | > 730 | 5 |
 
-**4. Harga Beli Obat (C4)**
+**4. Harga Pokok Penjualan (HPP) Rata-Rata Bergerak (C4)**
 
-Harga beli obat merupakan biaya satuan yang dikeluarkan apotek untuk memperoleh obat dari pemasok, sebagaimana tercatat pada sistem inventory. Kriteria ini bersifat *cost* karena obat dengan harga beli yang lebih rendah lebih efisien untuk diprioritaskan dalam pengadaan. Batas harga prioritas yang ditentukan adalah kurang dari atau sama dengan Rp10.000. Ketentuan skala harga beli disajikan pada Tabel 3.8.
+HPP rata-rata bergerak adalah biaya satuan yang sudah tertanam pada stok obat, dihitung ulang setiap kali ada penerimaan baru dengan rumus (saldo × HPP lama + qty × harga beli baru) ÷ (saldo + qty). Kriteria ini memakai HPP, bukan harga pada data master obat, karena harga beli pada praktiknya berbeda-beda antar faktur dan antar pedagang besar farmasi (PBF), sedangkan HPP-lah yang benar-benar melekat pada nilai stok yang tersimpan. Kriteria ini bersifat *cost* karena obat dengan HPP yang lebih rendah lebih efisien untuk diprioritaskan dalam pengadaan. Ketentuan skala HPP disajikan pada Tabel 3.8.
 
-**Tabel 3.8. Skor Harga Beli Obat**
+**Tabel 3.8. Skor HPP Rata-Rata Bergerak**
 
-| No | Harga Beli (Rupiah) | Nilai |
+| No | HPP Rata-Rata Bergerak (Rupiah) | Nilai |
 |---|---|:---:|
-| 1 | ≤ 10.000 | 1 |
-| 2 | 10.001 sampai 25.000 | 2 |
-| 3 | 25.001 sampai 50.000 | 3 |
+| 1 | ≤ 2.000 | 1 |
+| 2 | 2.001 sampai 10.000 | 2 |
+| 3 | 10.001 sampai 50.000 | 3 |
 | 4 | 50.001 sampai 100.000 | 4 |
-| 5 | > 100.000 | 5 |
+| 5 | ≥ 100.001 | 5 |
 
 ### 3.4.3 Perumusan Model SPK Metode SAW
 
@@ -485,17 +487,17 @@ Tahap perhitungan dan penentuan prioritas bertujuan menunjukkan penerapan langka
 
 **1. Contoh Nilai Awal Alternatif (Ilustrasi)**
 
-Sebagai ilustrasi diambil lima obat sebagai alternatif untuk mendemonstrasikan langkah perhitungan. Nilai awal setiap alternatif berdasarkan empat kriteria disajikan pada Tabel 3.9. Nilai pada tabel ini bersifat ilustratif dan tidak mewakili data aktual apotek.
+Sebagai ilustrasi diambil lima obat sebagai alternatif untuk mendemonstrasikan langkah perhitungan. Nama dan nilai pada contoh ini bersifat ilustratif, bukan data aktual apotek, tetapi disusun dari skenario yang sama dengan `tests/Feature/SawCalculationTest.php`, sehingga setiap angka pada subbab ini dapat diverifikasi ulang langsung lewat pengujian otomatis, bukan dihitung manual terpisah dari sistem yang sesungguhnya berjalan. Nilai awal setiap alternatif berdasarkan empat kriteria disajikan pada Tabel 3.9.
 
 **Tabel 3.9. Contoh Nilai Awal Alternatif Obat (Ilustrasi)**
 
-| Kode | Nama Obat | Stok | Permintaan/Bulan | Sisa ED (Hari) | Harga Beli (Rp) |
-|---|---|:---:|:---:|:---:|:---:|
-| A1 | Paracetamol 500mg | 8 | 250 | 800 | 2.500 |
-| A2 | Amoxicillin 500mg | 12 | 90 | 450 | 6.500 |
-| A6 | Lansoprazole 30mg | 65 | 55 | 380 | 15.000 |
-| A7 | Sangobion Cap | 95 | 85 | 900 | 18.500 |
-| A9 | Lipitor 20mg | 4 | 15 | 420 | 165.000 |
+| Kode | Nama Obat | Stok Tersedia | Batas Minimum | Rasio Stok (C1) | Permintaan/Bulan (C2) | Sisa ED Terjauh - Hari (C3) | HPP (C4, Rp) |
+|---|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| A1 | Paracetamol 500mg | 8 | 20 | 0,40 | 120 | 450 | 1.800 |
+| A2 | Amoxicillin 500mg | 12 | 20 | 0,60 | 90 | 450 | 6.500 |
+| A3 | Sangobion Cap | 45 | 20 | 2,25 | 25 | 200 | 12.000 |
+| A4 | Lansoprazole 30mg | 30 | 10 | 3,00 | 60 | 100 | 30.000 |
+| A5 | Lipitor 20mg | 4 | 6 | 0,67 | 15 | 800 | 165.000 |
 
 **2. Konversi Nilai ke Skala Penilaian**
 
@@ -503,59 +505,59 @@ Nilai awal pada Tabel 3.9 kemudian dikonversi ke skala penilaian 1 sampai 5 sesu
 
 **Tabel 3.10. Konversi Nilai (Matriks Keputusan)**
 
-| Alternatif | C1 (Stok) | C2 (Permintaan) | C3 (Kedaluwarsa) | C4 (Harga) |
+| Alternatif | C1 (Rasio Stok) | C2 (Permintaan) | C3 (Kedaluwarsa) | C4 (HPP) |
 |:---:|:---:|:---:|:---:|:---:|
-| A1 | 1 | 5 | 5 | 1 |
-| A2 | 2 | 5 | 4 | 1 |
-| A6 | 4 | 3 | 4 | 2 |
-| A7 | 4 | 5 | 5 | 2 |
-| A9 | 1 | 1 | 4 | 5 |
+| A1 | 1 | 5 | 4 | 1 |
+| A2 | 1 | 4 | 4 | 2 |
+| A3 | 3 | 2 | 3 | 3 |
+| A4 | 3 | 3 | 2 | 3 |
+| A5 | 1 | 2 | 5 | 5 |
 
-Dari data tersebut ditentukan nilai acuan normalisasi, yaitu nilai minimum C1 sebesar 1, nilai maksimum C2 sebesar 5, nilai minimum C3 sebesar 4, dan nilai minimum C4 sebesar 1.
+Dari data tersebut ditentukan nilai acuan normalisasi, yaitu nilai minimum C1 sebesar 1, nilai maksimum C2 sebesar 5, nilai minimum C3 sebesar 2, dan nilai minimum C4 sebesar 1.
 
 **3. Normalisasi Matriks**
 
 Normalisasi dilakukan menggunakan rumus SAW sesuai jenis kriteria. Kriteria C2 bersifat *benefit* sehingga memakai rumus Xij dibagi nilai maksimum, sedangkan kriteria C1, C3, dan C4 bersifat *cost* sehingga memakai rumus nilai minimum dibagi Xij. Hasil normalisasi tiap kriteria disajikan pada Tabel 3.11 hingga Tabel 3.14.
 
-**Tabel 3.11. Hasil Normalisasi C1 (Stok, Cost)**
+**Tabel 3.11. Hasil Normalisasi C1 (Rasio Stok, Cost)**
 
 | Alternatif | Perhitungan | Rij |
 |:---:|:---:|:---:|
 | A1 | 1 / 1 | 1,00 |
-| A2 | 1 / 2 | 0,50 |
-| A6 | 1 / 4 | 0,25 |
-| A7 | 1 / 4 | 0,25 |
-| A9 | 1 / 1 | 1,00 |
+| A2 | 1 / 1 | 1,00 |
+| A3 | 1 / 3 | 0,333333 |
+| A4 | 1 / 3 | 0,333333 |
+| A5 | 1 / 1 | 1,00 |
 
 **Tabel 3.12. Hasil Normalisasi C2 (Permintaan, Benefit)**
 
 | Alternatif | Perhitungan | Rij |
 |:---:|:---:|:---:|
 | A1 | 5 / 5 | 1,00 |
-| A2 | 5 / 5 | 1,00 |
-| A6 | 3 / 5 | 0,60 |
-| A7 | 5 / 5 | 1,00 |
-| A9 | 1 / 5 | 0,20 |
+| A2 | 4 / 5 | 0,80 |
+| A3 | 2 / 5 | 0,40 |
+| A4 | 3 / 5 | 0,60 |
+| A5 | 2 / 5 | 0,40 |
 
 **Tabel 3.13. Hasil Normalisasi C3 (Kedaluwarsa, Cost)**
 
 | Alternatif | Perhitungan | Rij |
 |:---:|:---:|:---:|
-| A1 | 4 / 5 | 0,80 |
-| A2 | 4 / 4 | 1,00 |
-| A6 | 4 / 4 | 1,00 |
-| A7 | 4 / 5 | 0,80 |
-| A9 | 4 / 4 | 1,00 |
+| A1 | 2 / 4 | 0,50 |
+| A2 | 2 / 4 | 0,50 |
+| A3 | 2 / 3 | 0,666667 |
+| A4 | 2 / 2 | 1,00 |
+| A5 | 2 / 5 | 0,40 |
 
-**Tabel 3.14. Hasil Normalisasi C4 (Harga, Cost)**
+**Tabel 3.14. Hasil Normalisasi C4 (HPP, Cost)**
 
 | Alternatif | Perhitungan | Rij |
 |:---:|:---:|:---:|
 | A1 | 1 / 1 | 1,00 |
-| A2 | 1 / 1 | 1,00 |
-| A6 | 1 / 2 | 0,50 |
-| A7 | 1 / 2 | 0,50 |
-| A9 | 1 / 5 | 0,20 |
+| A2 | 1 / 2 | 0,50 |
+| A3 | 1 / 3 | 0,333333 |
+| A4 | 1 / 3 | 0,333333 |
+| A5 | 1 / 5 | 0,20 |
 
 Hasil normalisasi seluruh kriteria kemudian dikumpulkan menjadi satu matriks normalisasi sebagaimana disajikan pada Tabel 3.15.
 
@@ -563,11 +565,11 @@ Hasil normalisasi seluruh kriteria kemudian dikumpulkan menjadi satu matriks nor
 
 | Alternatif | C1 | C2 | C3 | C4 |
 |:---:|:---:|:---:|:---:|:---:|
-| A1 | 1,00 | 1,00 | 0,80 | 1,00 |
-| A2 | 0,50 | 1,00 | 1,00 | 1,00 |
-| A6 | 0,25 | 0,60 | 1,00 | 0,50 |
-| A7 | 0,25 | 1,00 | 0,80 | 0,50 |
-| A9 | 1,00 | 0,20 | 1,00 | 0,20 |
+| A1 | 1,00 | 1,00 | 0,50 | 1,00 |
+| A2 | 1,00 | 0,80 | 0,50 | 0,50 |
+| A3 | 0,333333 | 0,40 | 0,666667 | 0,333333 |
+| A4 | 0,333333 | 0,60 | 1,00 | 0,333333 |
+| A5 | 1,00 | 0,40 | 0,40 | 0,20 |
 
 Nilai normalisasi berada pada rentang 0 sampai 1, di mana nilai yang mendekati 1 menunjukkan tingkat prioritas yang lebih tinggi pada kriteria tersebut.
 
@@ -575,33 +577,33 @@ Nilai normalisasi berada pada rentang 0 sampai 1, di mana nilai yang mendekati 1
 
 Nilai preferensi diperoleh dengan menjumlahkan hasil perkalian antara bobot kriteria dan nilai normalisasi, dengan bobot C1 sebesar 0,30, C2 sebesar 0,30, C3 sebesar 0,20, dan C4 sebesar 0,20. Hasil perhitungan tiap alternatif adalah sebagai berikut.
 
-V1 = (0,30 × 1,00) + (0,30 × 1,00) + (0,20 × 0,80) + (0,20 × 1,00) = 0,96
+V1 = (0,30 × 1,00) + (0,30 × 1,00) + (0,20 × 0,50) + (0,20 × 1,00) = 0,90
 
-V2 = (0,30 × 0,50) + (0,30 × 1,00) + (0,20 × 1,00) + (0,20 × 1,00) = 0,85
+V2 = (0,30 × 1,00) + (0,30 × 0,80) + (0,20 × 0,50) + (0,20 × 0,50) = 0,74
 
-V6 = (0,30 × 0,25) + (0,30 × 0,60) + (0,20 × 1,00) + (0,20 × 0,50) = 0,56
+V3 = (0,30 × 0,333333) + (0,30 × 0,40) + (0,20 × 0,666667) + (0,20 × 0,333333) = 0,42
 
-V7 = (0,30 × 0,25) + (0,30 × 1,00) + (0,20 × 0,80) + (0,20 × 0,50) = 0,64
+V4 = (0,30 × 0,333333) + (0,30 × 0,60) + (0,20 × 1,00) + (0,20 × 0,333333) = 0,546667
 
-V9 = (0,30 × 1,00) + (0,30 × 0,20) + (0,20 × 1,00) + (0,20 × 0,20) = 0,60
+V5 = (0,30 × 1,00) + (0,30 × 0,40) + (0,20 × 0,40) + (0,20 × 0,20) = 0,54
 
 **5. Perangkingan Prioritas Restock**
 
-Berdasarkan nilai preferensi yang diperoleh, dilakukan perangkingan untuk menentukan urutan prioritas restock obat. Alternatif dengan nilai preferensi tertinggi menjadi prioritas utama untuk pengadaan ulang, sebagaimana disajikan pada Tabel 3.16.
+Berdasarkan nilai preferensi yang diperoleh, dilakukan perangkingan padat untuk menentukan urutan prioritas restock obat. Alternatif dengan nilai preferensi tertinggi menjadi prioritas utama untuk pengadaan ulang, sebagaimana disajikan pada Tabel 3.16.
 
 **Tabel 3.16. Hasil Perangkingan Prioritas Restock**
 
-| Peringkat | Alternatif | Nilai Vi |
+| Tingkat | Alternatif | Nilai Vi |
 |:---:|:---:|:---:|
-| 1 | A1 (Paracetamol 500mg) | 0,96 |
-| 2 | A2 (Amoxicillin 500mg) | 0,85 |
-| 3 | A7 (Sangobion Cap) | 0,64 |
-| 4 | A9 (Lipitor 20mg) | 0,60 |
-| 5 | A6 (Lansoprazole 30mg) | 0,56 |
+| 1 | A1 (Paracetamol 500mg) | 0,9000 |
+| 2 | A2 (Amoxicillin 500mg) | 0,7400 |
+| 3 | A4 (Lansoprazole 30mg) | 0,5467 |
+| 4 | A5 (Lipitor 20mg) | 0,5400 |
+| 5 | A3 (Sangobion Cap) | 0,4200 |
 
 **6. Interpretasi Hasil**
 
-Berdasarkan hasil perhitungan, alternatif A1 (Paracetamol 500mg) memperoleh nilai preferensi tertinggi sebesar 0,96 sehingga menjadi prioritas utama restock. Hal ini disebabkan oleh kombinasi kondisi yang paling mendesak, yaitu stok yang sangat rendah, tingkat permintaan yang sangat tinggi, serta harga beli yang murah, meskipun masa kedaluwarsanya masih panjang. Sebaliknya, alternatif A6 (Lansoprazole 30mg) memperoleh nilai preferensi terendah sebesar 0,56 karena stoknya masih memadai dengan tingkat permintaan dan atribut lain yang tergolong sedang sehingga tidak mendesak untuk dilakukan pengadaan ulang. Hasil perangkingan ini kemudian ditampilkan oleh sistem sebagai rekomendasi pengambilan keputusan restock, dan dapat dihitung ulang secara otomatis maupun manual mengikuti perubahan data stok dan penjualan.
+Berdasarkan hasil perhitungan, alternatif A1 (Paracetamol 500mg) memperoleh nilai preferensi tertinggi sebesar 0,90 sehingga menjadi prioritas utama restock. Rasio stoknya terhadap batas minimum paling rendah di antara kelima obat (8 berbanding 20, atau 0,40), permintaannya juga paling tinggi (120 satuan jual per bulan), dan HPP-nya paling murah (Rp1.800), sehingga ketiga kriteria tersebut memberi skor penuh meskipun sisa masa kedaluwarsanya tergolong sedang (450 hari). Sebaliknya, alternatif A3 (Sangobion Cap) memperoleh nilai preferensi terendah sebesar 0,42 karena rasio stoknya sudah lebih dari dua kali batas minimum (2,25), permintaannya tergolong rendah (25 per bulan), dan HPP-nya tergolong menengah (Rp12.000), sehingga tidak ada kriteria yang membuatnya mendesak untuk di-restock. Peringkat padat berarti dua alternatif dengan nilai Vi yang identik akan menerima tingkat yang sama; pada contoh ini kelima nilai Vi berbeda sehingga tingkat 1 sampai 5 tetap berurutan satu per satu. Sistem menjalankan tahapan yang sama secara otomatis atas seluruh data obat setiap kali halaman atau dashboard prioritas restock dibuka, sehingga hasilnya selalu mencerminkan kondisi stok, permintaan, kedaluwarsa, dan HPP terkini tanpa disimpan sebagai riwayat.
 
 ## 3.5 Implementasi Sistem
 
