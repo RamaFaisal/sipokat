@@ -14,8 +14,8 @@
 |---|---|---|
 | Kode | E0–E9 selesai; 108 tes Pest hijau (1.088 asersi); audit 8 poin lolos terhadap data riil; cabang `revisi-2026-09` 1 commit di depan `origin` | Tidak ada fitur baru sisa pekerjaan kode hanya data, pengujian, deploy, dan perbaikan cacat |
 | Data lokal (MySQL) | 127 obat riil, 10 PBF, 15 RO (14 faktur NPM digeser ke bulan berjalan + 1 manual), 1 PO, 3 opname, 2 snapshot SAW, **0 penjualan** | **C2 = 0 untuk semua obat** ranking SAW belum bermakna sampai ada penjualan (§3 jalur A) |
-| Data yang belum dikonfirmasi apotek | Isi Box 17 obat (diasumsikan 100); pil KB (strip 28 vs box); isi Kaleng (diasumsikan 1000 → HPP CTM/GG Triman/Ifidex ~Rp4–6/tablet, mencurigakan) | Mempengaruhi HPP (C4) dan stok tersedia (C1) obat-obat itu |
-| Role & hak akses | DB: `super_admin / manajer / staff` + 146 permission Shield; naskah Tabel 3.2: Admin / Petugas / Pemilik | Penguji akan mencocokkan; perlu disamakan atau naskah menyebut pemetaannya |
+| Data yang belum dikonfirmasi apotek | Isi Box 17 obat (diasumsikan 100); pil KB (strip 28 vs box); isi Kaleng (diasumsikan 1000 → HPP CTM/GG Triman/Ifidex ~Rp4–6/tablet, mencurigakan) | **Selesai 2026-09-29**: asumsi isi 1000 benar, masalahnya satuan jual tiga obat itu tertulis Tablet padahal dijual per Kaleng. Diperbaiki ke satuan Kaleng, HPP jadi tepat. Rincian di [analisa-tambahan-2026-09.md](analisa-tambahan-2026-09.md) §15.2. Box 17 dan pil KB tetap belum dikonfirmasi |
+| Role & hak akses | DB: `super_admin / manajer / staff` + 146 permission Shield; naskah Tabel 3.2: Admin / Petugas / Pemilik | **Selesai 2026-09-27**: `RoleSeeder` mengganti nama peran DB menjadi `admin / petugas / pemilik`, sama dengan Tabel 3.2. Migrasi `2026_09_24_000001_rename_roles_to_thesis_terms.php` menulis ulang peran lama |
 | Deploy | Jalur migrasi dari nol diverifikasi di MySQL kosong (`docs/deploy-vps.md`); belum dieksekusi di server | Dikerjakan sesudah push 1 Okt |
 | Naskah Bab I–III | `draft_isi_ta.md` §3.4.2 **masih skala lama** (C1 stok absolut, C2 >80, C4 ≤10.000) sistem memakai C1 rasio, C2 ≤10/11–30/31–65/66–100/≥101, C4 ≤2.000/...; definisi C1/C3/C4 dan contoh 3.4.4 belum ditulis ulang; Bab 1.4 belum diperbarui; checklist format poin 3–8 (`revisi-penulisan-bab1-3.md`) belum; narasumber belum dikonfirmasi | **Ketidaksesuaian paling berbahaya di sidang**: tabel naskah ≠ tabel sistem |
 | Naskah Bab IV–V | `draft_isi_ta_4-5.md` basi (rak, harga di master, tanggal produksi, keterbatasan "tanpa stok per batch" yang sudah dibangun); semua placeholder `【...】` kosong | Ditulis ulang dari sistem aktual sesudah data dan screenshot ada |
@@ -28,7 +28,7 @@
 |---|---|---|---|
 | T1 | **Data kunci terkunci** | Min 27 Sep | Simulasi penjualan disetujui & terpasang; 3 konfirmasi data dijawab (atau ditetapkan sebagai asumsi); `sipokat:recalculate-saw` menghasilkan ranking yang C2-nya hidup |
 | T2 | **Angka Bab IV dibekukan** | Sel 29 Sep | Snapshot SAW "final" tersimpan; tabel nilai mentah, skor, normalisasi, Vi, tingkat diekspor; satu obat diverifikasi manual sel per sel |
-| T3 | **Push + code freeze** | Kam 1 Okt | Semua commit di `revisi-2026-09` dipush; sesudah ini hanya `fix:` untuk cacat yang ditemukan pengujian/demo |
+| T3 | **Push + code freeze** | Kam 1 Okt, digeser ke Min 4 Okt (lihat §8) | Semua commit di `revisi-2026-09` dipush; sesudah ini hanya `fix:` untuk cacat yang ditemukan pengujian/demo |
 | T4 | **Deploy VPS selesai** | Sel 6 Okt (paling lambat) | Data = salinan `mysqldump` lokal (bukan seeder ulang lihat R2); cron aktif; role tersusun; HTTPS; login diuji dari HP |
 | T5 | **Naskah lengkap Bab I–V** | Min 4 Okt | Bab III sinkron dengan sistem; Bab IV berisi screenshot, Tabel 4.1–4.2, verifikasi manual, hasil blackbox; Bab V diperbarui |
 | T6 | Naskah masuk pembimbing | Sen 5 – Jum 9 Okt | Sesuai tenggat prodi |
@@ -213,7 +213,7 @@ lokal, R3), **bukan** kesesuaian Bab III dengan sistem (R4).
 | K1 | Setujui rancangan simulasi penjualan A2 (lalu ajukan ke pembimbing) | Rab 23 Sep | Simulasi dibuat sesuai A2, disetujui pembimbing belakangan |
 | K2 | ✅ **Diputuskan 2026-09-24**: diganti nama menjadi `admin` / `petugas` / `pemilik` sesuai Tabel 3.2 (B1) | Kam 24 Sep | |
 | K3 | Blackbox dijalankan peneliti sendiri, atau bersama petugas apotek (bila prodi meminta bukti pengguna) | Jum 25 Sep | Peneliti sendiri; bukti = screenshot |
-| K4 | Jawaban 3 konfirmasi data (Box 17 obat, pil KB, Kaleng) | Kam 24 Sep | Asumsi sekarang dipertahankan dan dicatat |
+| K4 | Jawaban 3 konfirmasi data (Box 17 obat, pil KB, Kaleng) | Kam 24 Sep | **Kaleng selesai 2026-09-29** (§1); Box 17 obat dan pil KB masih asumsi, dipertahankan dan dicatat |
 | K5 | Penyedia VPS + domain | Jum 25 Sep | Deploy bergeser; demo lokal jadi utama |
 | K6 | Kapan dan sejauh mana Claude membantu naskah (D1–D10) | kapan pun | Naskah sepenuhnya oleh peneliti; Claude tetap memasok A5, B2, B5, C4, E1 |
 
@@ -276,7 +276,20 @@ tangkapan layar. Memisahkan dua jalur ini yang membuat jadwal muat.
 | **Sab 10 – Min 11 Okt** | Perbaikan dari pembimbing (`fix:` saja) | Gladi bersih demo 2× di VPS dan laptop cadangan |
 | **Sen 12 – Jum 16 Okt** | Siaga | **Sidang** |
 
-### 8.3 Yang paling berbahaya, dikerjakan paling awal
+### 8.3 Realisasi vs rencana (ditambahkan 2026-10-03)
+
+Baris jadwal "Sab 3 Okt" di atas sudah tidak akurat: butir 7d dan 7e (pembelian per PBF, hasil opname)
+sudah selesai duluan pada 2026-09-29. Pekerjaan yang sungguh terjadi hari ini di luar lingkup dokumen
+ini, dicatat di [analisa-tambahan-2026-09.md](analisa-tambahan-2026-09.md) §18: pembulatan harga
+faktur PO/RO, tarif PPN dibalik dari per RO ke satu angka di Pengaturan, penyamaan label (Debit/Kredit
+jadi Pemasukan/Pengeluaran, ED jadi Expired Date, satuan beli), pencarian pada tabel Hitung Prioritas
+Restock, pembulatan jumlah hari Fast/Slow Moving, dan urutan kartu stok/stok opname.
+
+Akibatnya: **Min 4 Okt adalah satu-satunya tanggal freeze yang tersisa**, tanpa jarak aman lagi
+sebelum sidang 12-16 Okt. Tangkapan layar Bab IV yang sudah diambil sebelum 2026-10-03 perlu diperiksa
+ulang, karena label dan urutan beberapa layar (kartu stok, stok opname) berubah hari ini.
+
+### 8.4 Yang paling berbahaya, dikerjakan paling awal
 
 Bab III 3.4.2 dan 3.4.4 **masih memakai skema lama**: C1 sebagai jumlah stok absolut dengan skala
 ≤ 10 / 11–30 / 31–60 / 61–100 / > 100, dan contoh perhitungan yang menghasilkan V1 = 0,96. Sistem
@@ -295,7 +308,7 @@ Bahan yang sudah tersedia untuk penulisan ulang: tabel skala final ada di CLAUDE
 lima alternatif versi baru beserta hasilnya (A1 0,90 · A2 0,74 · A4 0,5467 · A5 0,54 · A3 0,42) ada di
 `tests/Feature/SawCalculationTest.php`, dihitung sel per sel di komentarnya.
 
-### 8.4 Jalur kritis dan pengungkitnya
+### 8.5 Jalur kritis dan pengungkitnya
 
 Jalur kritis: **butir 7 (menu Laporan) → tangkapan layar → Bab IV**. Empat laporan baru adalah
 pekerjaan terbesar yang tersisa, dan Bab IV tidak bisa ditulis sebelum layarnya ada.
@@ -307,9 +320,65 @@ pekerjaan terbesar yang tersisa, dan Bab IV tidak bisa ditulis sebelum layarnya 
 | Bab IV belum selesai 8 Okt | Serahkan Bab I–IV dulu, Bab V menyusul | Pembimbing sudah bisa mulai membaca |
 | Deploy bermasalah 5 Okt | Demo dari laptop, deploy jadi lampiran | Sidang tidak bergantung pada VPS |
 
-### 8.5 Yang sudah beres dan tidak perlu masuk jadwal lagi
+### 8.6 Yang sudah beres dan tidak perlu masuk jadwal lagi
 
 - Penomoran dokumen seragam + migrasi, data riil sudah dikonversi (28 Sep).
 - Penanda simulasi dihapus dari data; satuan obat kaleng diperbaiki (29 Sep).
 - Dua penghalang deploy: `ext-pdo_pgsql` dicabut, antrean diputus ke `sync` (28 Sep).
 - SAW dihitung dengan cache ber-invalidasi sehingga dashboard tidak lagi memakai 639 query (28 Sep).
+
+### 8.7 Prioritas 6-7 Oktober (ditambahkan 2026-10-07)
+
+Jendela "6 Okt" diperpanjang jadi **6-7 Okt** atas keputusan peneliti. Urutan di bawah ini urutan
+kerja, bukan daftar keinginan.
+
+| # | Pekerjaan | Pemilik | Status 7 Okt |
+|---|---|---|---|
+| 1 | Ekspor angka SAW riil untuk Bab IV 4.2 (A5/D8) | Claude | Angka sudah keluar; tertahan satu keputusan di bawah |
+| 2 | Daftar screenshot Bab IV (B5) | Claude | ✅ 7 Okt, digabung ke [bukti-bab4.md](bukti-bab4.md) |
+| 3 | Protokol blackbox 7 skenario (B2) | Claude | ✅ 7 Okt, digabung ke [bukti-bab4.md](bukti-bab4.md) |
+| 4 | `mysqldump` terbaru (A6) | peneliti | Belum; cadangan terakhir 29 Sep, belum memuat perubahan 1-3 Okt |
+| 5 | Commit 13 berkas dokumen hasil sinkronisasi 3 Okt | peneliti ("oke commit") | Menunggu |
+| 6 | Daftar pertanyaan penguji (E1) | Claude | Belum pernah dibuat |
+| 7 | Skenario demo 10-12 menit + paket restore (C4, C5) | Claude | Belum pernah dibuat |
+
+Nomor 1 ditaruh paling depan dengan tiga alasan: (a) ia gerbang T2 yang sebenarnya belum pernah
+tertutup, karena berkas bukti `verifikasi-manual-saw-2026-09-23.xlsx` dibuat sebelum perbaikan
+satuan Kaleng (29 Sep), sebelum penjualan ditambah sampai 3 Okt, dan C3 sendiri menyusut tiap hari;
+(b) urutannya tidak bisa ditukar, sebab screenshot yang diambil sebelum angka beku akan
+memperlihatkan peringkat yang berbeda dari Tabel 4.2 di teks yang sama (R5); (c) 4.2 satu-satunya
+isi Bab IV yang tidak menunggu siapa pun, sedangkan 4.1 menunggu screenshot dan 4.3 menunggu
+eksekusi blackbox, keduanya di tangan peneliti.
+
+**Keputusan terbuka: 7 penjualan yang dimasukkan manual.** Seeder simulasi membuat 241 barisnya
+sekaligus pada 23 Sep. Tujuh baris lain dibuat pada tanggal berbeda-beda, satu obat per transaksi,
+dan enam di antaranya berharga persis sama dengan HPP (margin nol), yaitu pola entri manual lewat
+form saat pengujian. Dampaknya ke C2:
+
+| Obat | C2 sekarang | C2 tanpa entri manual |
+|---|---|---|
+| OBT0095 NIFEDIPINE (peringkat 1) | 164 (skor 5) | 64 (skor 3) |
+| OBT0131 VITAMIN C PROMED (peringkat 2) | 40 (skor 3) | 0 (skor 1) |
+| OBT0128 ASPILET | 15 (skor 2) | 0 (skor 1) |
+| OBT0002 ALLOPURINOL | 772 (skor 5) | 572 (skor 5) |
+| OBT0015 BIOPYRON | 310 (skor 5) | 300 (skor 5) |
+| OBT0130 IMBOOST FORCE KIDS | 5 (skor 1) | 0 (skor 1) |
+
+Dua dari tiga obat yang skornya berubah adalah peringkat 1 dan 2, baris utama Bab IV. Pilihannya:
+hapus ketujuhnya sesudah `mysqldump` supaya kalimat kejujuran Bab IV benar apa adanya dan angkanya
+bisa direproduksi dengan menjalankan ulang seeder, atau pertahankan tapi naskah mengakui ada
+transaksi uji manual di dalam data beserta alasan adanya penjualan bermargin nol. Penghapusan
+membalikkan ledger, jadi C1 ikut berubah dan ekspor Bab IV dibuat ulang sesudahnya.
+
+**Angka sementara per 7 Okt** (periode permintaan 8 Sep - 7 Okt, 130 alternatif, 0 dikecualikan),
+tersimpan di `storage/app/exports/bab4-saw-2026-10-07.csv`: peringkat 1 NIFEDIPINE 10MG DEXA
+Vi 0,84, peringkat 2 VITAMIN C PROMED 500MG Vi 0,72, peringkat 3 kembar (IFARSYL KAPLET dan
+GRAFALIN 4MG, Vi 0,69). Peringkat padat terbukti perlu pada data nyata: **130 obat hanya menempati
+34 tingkat**, dan tingkat 5 sendiri berisi 18 obat dengan Vi 0,65 yang pola skornya identik. Dengan
+nomor urut 1 sampai 130, ke-18 obat itu akan terlihat berbeda prioritas padahal tidak (K9).
+
+Dua hal dari angka itu yang perlu jawaban di sidang, masuk ke E1: **86 dari 130 obat sama-sama
+skor 5 di C2** dan **92 sama-sama skor 1 di C4**, karena ambang wawancara (C2 ≥ 101, C4 ≤ 2.000)
+jauh di bawah volume dan di atas harga satuan yang sebenarnya berlaku di apotek ini. Perhitungan
+tetap sahih (normalisasi membuat kriteria yang jenuh berkontribusi rata, C1 dan C3 yang membedakan
+peringkat), tapi pertanyaannya wajar muncul.
