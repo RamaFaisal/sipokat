@@ -10,36 +10,9 @@
 |---|---|
 | **Riwayat snapshot SAW dihapus** (menu + penumpukan) | Keputusan peneliti; bukti angka Bab IV sudah aman di berkas `storage/app/exports/verifikasi-manual-saw-2026-09-23.xlsx` |
 | **Tabel `saw_calculations` / `saw_calculation_results` dihapus** | Keputusan peneliti 2026-09-27: skema bersih, tanpa tabel yang hanya menampung hasil turunan. Opsi menyimpannya sebagai cache (~35 KB konstan) ditawarkan dan ditolak |
-| **SAW dihitung setiap halaman/dashboard dibuka**, tanpa cache | Konsekuensi yang diterima: ~550 ms per tampilan. Kasir tidak menanggung apa pun karena perhitungan tidak terjadi saat menyimpan transaksi |
+| **SAW dihitung setiap halaman/dashboard dibuka**, tanpa tabel cache di database | Konsekuensi yang diterima semula: ~550 ms per tampilan. **Diperbarui 2026-09-28**: dibungkus `calculateCached()`, cache aplikasi (bukan tabel) berumur sampai `medicines`/`saw_criteria`/kartu stok berubah, jadi ongkos itu tidak lagi ditanggung tiap tampilan |
 | Tabel Filament memakai `Table::records()` (data di memori) | Filament 4 mendukung tabel berbasis array; aksi massal "Buat PO" (K11) tetap jalan dengan kunci baris `__key` |
 | **Notifikasi dipicu perubahan keadaan**, bukan tiap aksi | Diukur: transisi stok 0,18×/hari vs 14,3 penjualan/hari 80× lebih sedikit kebisingan, tanpa kehilangan satu pun kejadian penting |
-
----
-
-## Tahap S SAW Perhitungan Langsung ✅ SELESAI 2026-09-27
-
-### S1. Service tidak lagi menyimpan ✅
-- [x] `SawCalculationService::calculate(periodStart, periodEnd)` hasil di memori, **tanpa** menulis apa pun
-- [x] `columnStats()` Min/Max skor per kriteria (K10) ikut dikembalikan untuk rincian perhitungan
-- [x] `execute()` dihapus; baris hasil membawa `__key` agar bisa dipakai tabel Filament berbasis array
-- **Hasil uji**: suite Pest hijau; peringkat 1 atas data nyata = NIFEDIPINE Vi 0,8400 cocok dengan berkas Excel verifikasi, matematika tidak berubah
-
-### S2. Halaman & widget menghitung langsung ✅
-- [x] `app/Filament/Pages/SawCalculation.php` `Table::records()` dari hasil `calculate()`; tombol header jadi "Hitung Ulang"
-- [x] `app/Filament/Widgets/SawTop10RestockWidget.php` sama, 10 baris teratas
-- [x] Rincian perhitungan (`saw-result-detail.blade.php`) menerima array (dibungkus `Fluent`) + `columnStats`, tidak lagi query model
-- [x] Aksi massal **"Buat PO" (K11) tetap berfungsi** kunci baris `__key` = id obat
-- **Hasil uji**: `/admin/saw-calculation` HTTP 200 (±1 s termasuk boot), dashboard HTTP 200
-
-### S3. Jejak riwayat dihapus ✅
-- [x] `app/Filament/Resources/SawCalculations/` (4 berkas) dihapus
-- [x] `app/Console/Commands/RecalculateSawCommand.php` dihapus
-- [x] Model `SawCalculation`, `SawCalculationResult`, dan `SawCalculationPolicy` dihapus
-- [x] Jadwal 06:00 dihapus dari `routes/console.php`
-- [x] Migrasi `2026_09_27_000001_drop_saw_snapshot_tables` membuang kedua tabel
-- [x] 10 permission Shield yatim dihapus (`View:SawCalculation` **tetap** itu izin halaman)
-- [x] `RoleSeeder` disesuaikan: `View:SawCalculation` pindah ke daftar halaman; Pemilik boleh memuat ulang karena tidak menulis apa pun
-- **Hasil uji**: `schedule:list` = 1 baris (08:00); `/admin/saw-calculations` → 404; kedua tabel hilang dari skema
 
 ---
 
@@ -69,13 +42,8 @@
 
 ---
 
-## Tahap D Sinkronisasi dokumen (bagian SAW ✅, bagian notifikasi menyusul)
+## Tahap D Sinkronisasi dokumen (bagian notifikasi)
 
-- [x] `CLAUDE.md` §2 F-06/F-07, §5 peta kode & daftar perintah snapshot & jadwal 06:00 dicabut
-- [x] `docs/PRD.md` klaim "audit trail SAW dengan snapshot historis" dicabut, ERD & alur diperbarui
-- [x] `docs/README.md` daftar command terjadwal tinggal satu
-- [x] `docs/deploy-vps.md` `schedule:list` kini 1 baris, cron tetap wajib
-- [x] `docs/update-dari-wawancara.md` instruksi `recalculate-saw` dicabut
 - [ ] `CLAUDE.md` §2 F-04 diperbarui setelah Tahap N selesai
 - [ ] `docs/rencana-sidang-2026-10.md` catat perubahan ini di kondisi awal
 
@@ -96,9 +64,8 @@ schedule:run` di server **tetap wajib**.
 
 ## Urutan pengerjaan
 
-`S1 → S2 → S3 → N1 → N2 → N3 → N4 → D`
+`N1 → N2 → N3 → N4 → D`
 
-SAW dikerjakan lebih dulu supaya lanskap cron sudah final sebelum penjaga kegagalan cron (N4) dipasang.
 Tiap tahap meninggalkan suite tes hijau sebelum lanjut.
 
 ---

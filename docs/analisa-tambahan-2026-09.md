@@ -12,7 +12,7 @@
 
 | # | Perkara | Keputusan | Rinci di |
 |---|---|---|---|
-| K1 | Tarif PPN | **Pindahkan ke tiap RO**, kolom nullable, bawaan dari pengaturan | §2 |
+| K1 | Tarif PPN | **Pindahkan ke tiap RO** (2026-09-29), lalu **dibalik ke satu angka di Pengaturan** (2026-10-03): medan per RO tidak terpakai, 15 dari 16 RO mengosongkannya | §2 |
 | K2 | Grafik Penjualan & PO Terbuka | **Grafik Penjualan tetap, PO Terbuka dibuang** dari dashboard | §1 |
 | K3 | Singkatan bulan | **"07 Sep 2026"** (singkatan Indonesia) | §3.3, §8 |
 | K4 | Data isi per strip | **Tidak tersedia**, jadi satuan jual per strip **tidak dibangun**, ditulis sebagai batasan naskah | §13 |
@@ -527,7 +527,7 @@ Ada **dua** tenggat yang sering tertukar, dan butir-butir di bawah dibagi menuru
 | 5 | `App\Support\Tanggal`, termasuk tanggal berjam; locale Carbon `id` | ✅ 2026-09-29 |
 | 6 | Dashboard: gabung kartu statistik, buang PO Terbuka, tiga widget sebaris | ✅ 2026-09-29 |
 | 7 | Halaman Laporan bertab + empat laporan baru | ✅ 2026-09-29 |
-| 8 | Tarif PPN pindah ke tiap RO | ✅ 2026-09-29 |
+| 8 | Tarif PPN pindah ke tiap RO | ↩️ dibalik 2026-10-03, lihat §2 dan §18 |
 | 9 | Batasan satuan strip ditulis di naskah 1.3 | 🔜 naskah, draf kalimat ada di §13 |
 | - | Tombol bayar | ⏸️ dibatalkan (§10) |
 
@@ -760,3 +760,29 @@ Ini kebalikan dari kasus `FIELD()` di §16.1, dan pelajarannya satu: **suite tes
 jadi kecocokan dengan MySQL tidak pernah teruji di sana.** Query agregat yang baru sebaiknya
 diverifikasi sekali ke MySQL sebelum dianggap selesai. Sebagai penjaga, ada tes yang memastikan
 bentuk query-nya tetap subquery (`BatchBersisaTest`), karena bentuk itulah yang membuatnya aman.
+---
+
+## 18. Revisi lanjutan 2026-10-01 s.d. 2026-10-03
+
+Lanjutan di luar lingkup butir 1-17, dikerjakan sesudah commit pertama paket September didorong. Satu
+commit per butir, suite Pest hijau sebelum dilaporkan, seperti aturan di §14.
+
+| Butir | Isi | Status |
+|---|---|---|
+| 18.1 | Harga per kemasan faktur disimpan apa adanya (`pack_price`), bukan dihitung balik dari harga satuan jual; total PO/RO sama persis dengan faktur | ✅ 2026-10-03 |
+| 18.2 | Tarif PPN dibalik dari per RO ke satu angka di Pengaturan (K1, lihat §2) | ✅ 2026-10-03 |
+| 18.3 | Label disamakan: "Debit/Kredit" jadi "Pemasukan/Pengeluaran", "ED" jadi "Expired Date", "Kemasan pembelian/Isi per kemasan/Harga per kemasan" jadi "Satuan beli/Isi per satuan beli/Harga per satuan beli" | ✅ 2026-10-03 |
+| 18.4 | Pencarian dan urutan kolom pada tabel Hitung Prioritas Restock, sebelumnya tidak bekerja karena tabel berbasis array mengabaikan parameter yang disuntikkan Filament | ✅ 2026-10-03 |
+| 18.5 | Jumlah hari periode Fast/Slow Moving dibulatkan (sebelumnya tampil pecahan, mis. 90,999999999988) | ✅ 2026-10-03 |
+| 18.6 | Detail Stock Opname dan Kartu Stok Obat Detail: urutan kronologis, paling lama di atas (sempat dicoba terbalik untuk Kartu Stok, dikembalikan setelah dicek ke data riil karena melawan bentuk baku kartu stok/buku besar) | ✅ 2026-10-03 |
+| 18.7 | Filter Tahun/Bulan di Kartu Stok Obat (daftar) dan Kartu Stok Obat Detail langsung berlaku tanpa tombol, mengikuti pola yang sudah dipakai menu Laporan sejak §4 | ✅ 2026-10-03 |
+| 18.8 | Contoh ED di template data riil dan seeder demo dibuat relatif terhadap hari ini, bukan tanggal tetap; mencegah tes dan contoh berkas basi tiap pergantian bulan | ✅ 2026-10-03 |
+
+**Catatan untuk naskah.** Butir 18.1 dan 18.2 mengubah bunyi R13 (CLAUDE.md §3): PPN kembali satu angka
+global, bukan per faktur. Dokumen rencana lain yang pernah mencatat K1 sebagai "pindah ke RO" perlu
+dibaca bersama catatan pembalikan ini, bukan sebagai keadaan akhir.
+
+Sembilan commit butir ini mendorong tenggat *code freeze* yang disebut di `rencana-sidang-2026-10.md`
+(1, 3, dan 4 Oktober, tergantung bagian mana yang dibaca) terlewati tanpa pembekuan sungguhan terjadi.
+Tangkapan layar Bab IV yang diambil sebelum 2026-10-03 kemungkinan sudah tidak cocok dengan tampilan
+sekarang, khususnya kartu stok, stok opname, dan label Pemasukan/Pengeluaran.

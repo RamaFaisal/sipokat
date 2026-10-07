@@ -95,6 +95,14 @@ calculate(periodStart, periodEnd) → hasil di memori, tanpa menulis apa pun
 set baris sebagai cache (~35 KB konstan) sempat diajukan, tetapi ditolak demi skema yang bersih
 tanpa tabel yang hanya menampung hasil turunan.
 
+**Diperbarui 2026-09-28.** "Tanpa cache" di atas berarti tanpa tabel database yang menyimpan hasil
+turunan, dan itu masih berlaku, tidak ada tabel semacam itu. Tapi `calculate()` sendiri lalu dibungkus
+`calculateCached()` (`SawCalculationService.php`), satu lapis cache aplikasi (`Cache::remember`,
+bukan tabel) yang kuncinya berasal dari hash isi `medicines`, `saw_criteria`, dan agregat kartu stok.
+Selama ketiganya belum berubah, perhitungan diambil dari cache, bukan dihitung ulang setiap halaman
+dibuka. Jadi ongkos ~550 ms di bawah ini bukan lagi ongkos tetap tiap tampilan, hanya ongkos sekali
+sampai sesuatu benar-benar berubah.
+
 Kekhawatiran awal bahwa widget harus ditulis ulang ternyata tidak terbukti: **Filament 4 mendukung
 tabel berbasis data di memori** lewat `Table::records()`, asalkan tiap baris punya kunci unik
 `__key`. Jadi tabel ranking dan widget tetap memakai komponen tabel Filament berikut sorting,

@@ -12,6 +12,11 @@
 > restock, atau untuk memberi data ke SAW? Keputusan yang lolos uji itu tetapi bukan kontribusi
 > (kebersihan data, konversi kemasan, penamaan) **tidak** ditulis sebagai fitur di naskah cukup
 > muncul sebagai konsekuensi di definisi operasional.
+>
+> **Catatan 2026-10-03.** Rujukan "CLAUDE.md §12", "§13", "§14", "§5.4" yang tersebar di dokumen ini
+> mengacu ke penomoran lama. CLAUDE.md sudah dirapikan beberapa kali sejak dokumen ini ditulis dan
+> sekarang hanya punya §1-§10; rujukan nomor itu tidak menunjuk ke bagian yang benar lagi. Isinya
+> sendiri (rasio C1, aturan FEFO, HPP) tetap sesuai kode sekarang, hanya nomor bagiannya yang mati.
 
 ---
 

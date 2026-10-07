@@ -153,9 +153,15 @@ Saat konsumsi sedang tinggi, obat dipesan sebelum stok lama habis sehingga satu 
 dua tanggal kedaluwarsa atau lebih di rak. Pengambilan barang memakai FEFO di gudang dan FIFO di
 apotek.
 
-Ini mengesahkan asumsi FEFO pada perhitungan C3, sekaligus menegaskan bahwa keterbatasan
-`MedicineStock` yang belum melacak stok per batch adalah batasan nyata layak ditulis di Bab 1.4
-dan diusulkan sebagai pengembangan di Bab 5.2.
+Ini mengesahkan asumsi FEFO pada perhitungan C3. Temuan ini jugalah yang mendorong revisi besar
+September 2026: `MedicineStock` yang saat wawancara ini ditulis (10 September) belum melacak stok
+per batch, sejak revisi itu sudah melacaknya (baris D membawa `batch_number`, `expired_date`, dan
+HPP lapisan itu sendiri; FEFO dialokasikan otomatis dan bisa memecah ke beberapa lapisan).
+
+**Diperbarui 2026-10-03.** Kalimat "batasan nyata layak ditulis di Bab 1.4 dan diusulkan sebagai
+pengembangan di Bab 5.2" di atas sudah tidak berlaku. Kalau disalin apa adanya ke naskah sekarang,
+kalimat itu menggambarkan sistem yang sudah tidak dibangun begitu: pelacakan per batch sudah menjadi
+bagian inti sistem, bukan lagi batasan maupun rencana pengembangan.
 
 ### 4.3 Penanganan obat kedaluwarsa cukup lewat Stok Opname
 
