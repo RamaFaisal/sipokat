@@ -12,8 +12,12 @@
 |------|-----|
 | Nama apotek | Apotek Anugrah Husada |
 | Alamat | Ds. Raji, Kec. Demak, Kab. Demak |
-| Tahun mulai beroperasi | 2020 |
-| Jumlah pegawai | 6 orang |
+| Tahun mulai beroperasi | 2020 (dikonfirmasi 2026-10-15; catatan instrumen yang menulis 2018 keliru) |
+| Jam operasional | 08.00 – 21.00 |
+| Cakupan layanan | Obat Bebas, Obat Keras, Alat Kesehatan |
+| Jumlah jenis obat | sekitar 500 – 1.500 |
+| PBF langganan | 5 – 10 PBF (angka pasti bila diperlukan: 5) |
+| Jumlah pegawai | 6 orang; pembagian peran diputuskan setelah sistem diluncurkan |
 | Narasumber | *belum dikonfirmasi akan ditanyakan kembali* |
 
 Dipakai untuk Bab 2.3 (Tinjauan Obyek Penelitian).

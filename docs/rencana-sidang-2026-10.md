@@ -334,7 +334,7 @@ kerja, bukan daftar keinginan.
 
 | # | Pekerjaan | Pemilik | Status 7 Okt |
 |---|---|---|---|
-| 1 | Ekspor angka SAW riil untuk Bab IV 4.2 (A5/D8) | Claude | Angka sudah keluar; tertahan satu keputusan di bawah |
+| 1 | Ekspor angka SAW riil untuk Bab IV 4.2 (A5/D8) | Claude | Angka + CSV siap; keputusan data uji sudah turun, tinggal ditulis ke naskah |
 | 2 | Daftar screenshot Bab IV (B5) | Claude | ✅ 7 Okt, digabung ke [bukti-bab4.md](bukti-bab4.md) |
 | 3 | Protokol blackbox 7 skenario (B2) | Claude | ✅ 7 Okt, digabung ke [bukti-bab4.md](bukti-bab4.md) |
 | 4 | `mysqldump` terbaru (A6) | peneliti | Belum; cadangan terakhir 29 Sep, belum memuat perubahan 1-3 Okt |
@@ -364,11 +364,22 @@ form saat pengujian. Dampaknya ke C2:
 | OBT0015 BIOPYRON | 310 (skor 5) | 300 (skor 5) |
 | OBT0130 IMBOOST FORCE KIDS | 5 (skor 1) | 0 (skor 1) |
 
-Dua dari tiga obat yang skornya berubah adalah peringkat 1 dan 2, baris utama Bab IV. Pilihannya:
-hapus ketujuhnya sesudah `mysqldump` supaya kalimat kejujuran Bab IV benar apa adanya dan angkanya
-bisa direproduksi dengan menjalankan ulang seeder, atau pertahankan tapi naskah mengakui ada
-transaksi uji manual di dalam data beserta alasan adanya penjualan bermargin nol. Penghapusan
-membalikkan ledger, jadi C1 ikut berubah dan ekspor Bab IV dibuat ulang sesudahnya.
+Dua dari tiga obat yang skornya berubah adalah peringkat 1 dan 2, baris utama Bab IV.
+
+**Diputuskan peneliti 2026-10-07:** ketujuhnya **tidak dihapus** dari basis data, tetapi **tidak
+dipakai sebagai contoh** di naskah. Alasan tidak dihapus: menghapusnya menaikkan kembali stok
+NIFEDIPINE dan VITAMIN C di atas batas minimum, sehingga tidak ada lagi obat berstok menipis dan
+bukti notifikasi F-04 (Gambar 4.5, skenario blackbox 5) ikut hilang. Konsekuensi yang harus
+dipatuhi saat menulis Bab IV:
+
+- Contoh verifikasi manual 4.2.3 **tidak** memakai NIFEDIPINE (61% permintaannya dari transaksi uji)
+  maupun VITAMIN C PROMED (100% dari transaksi uji). Calon pengganti yang angkanya murni dari
+  seeder simulasi: `OBT0077` IFARSYL KAPLET atau `OBT0065` GRAFALIN 4MG (keduanya tingkat 3,
+  Vi 0,69), atau `OBT0028` COLPICA (tingkat 4, Vi 0,666667).
+- Tabel 4.2 tetap menampilkan peringkat apa adanya, termasuk NIFEDIPINE di peringkat 1, karena
+  tabel naskah harus sama dengan yang tampil di layar saat demo (R5).
+- Keenam obat yang tersentuh transaksi uji: `OBT0095`, `OBT0131`, `OBT0128`, `OBT0002`, `OBT0015`,
+  `OBT0130`. Jangan dipakai sebagai contoh di bagian mana pun.
 
 **Angka sementara per 7 Okt** (periode permintaan 8 Sep - 7 Okt, 130 alternatif, 0 dikecualikan),
 tersimpan di `storage/app/exports/bab4-saw-2026-10-07.csv`: peringkat 1 NIFEDIPINE 10MG DEXA

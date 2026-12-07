@@ -24,7 +24,7 @@
 | Dashboard & widget | ✅ | Satu kartu statistik (4 angka), lalu tiga widget sebaris: ketiganya menampilkan 6 baris paling mendesak tanpa kotak pencarian, judulnya tertaut ke menu terkait, tiap baris tertaut ke kartu stok obatnya; ketiganya setinggi sama, digulir, bisa dicari; grafik penjualan di bawah |
 | Laporan | ✅ | Satu menu **Laporan** bertab: Rekap penjualan/pembelian, Fast/slow moving, Akan kedaluwarsa, Rekap stok per obat, Pembelian per PBF, Hasil stok opname. Kartu stok per obat (per batch + HPP) tetap di menu Inventory. Keenamnya sebentuk: filter yang langsung menghitung ulang, tombol Muat Ulang, ringkasan, ekspor Excel dan PDF atas seluruh baris. Lima di antaranya bertabel berhalaman dengan kotak pencarian; Fast/slow moving tetap Top-N |
 | Data demo & data riil | ✅ | `SpkTestDataSeeder` (150 obat sintetis) · `FakturNpmSeeder` (14 faktur asli NPM Mei 2024 → bulan berjalan, 137 lapisan untuk 127 obat riil) · template Excel 4 sheet & importer data riil (`sipokat:data-riil:*`) |
-| Pengujian | ✅ | 257 tes Pest / 1.999 asersi, termasuk alur ujung-ke-ujung lewat halaman Filament dan matriks hak akses. Contoh template, seeder demo, dan tes kartu stok memakai tanggal relatif supaya tidak merah tiap pergantian bulan |
+| Pengujian | ✅ | 257 tes Pest / 1.981 asersi (diukur 2026-10-08, PHP 8.3.33, 108 detik), termasuk alur ujung-ke-ujung lewat halaman Filament dan matriks hak akses. Contoh template, seeder demo, dan tes kartu stok memakai tanggal relatif supaya tidak merah tiap pergantian bulan |
 | Roles & Permissions | ✅ | `RoleSeeder` (2026-09-24, B1): `admin` akses penuh, `petugas` transaksi + SPK dengan master baca-saja, `pemilik` baca-saja. Nama peran lama diganti oleh migrasi. Halaman & widget sudah memakai trait Shield |
 | Deploy VPS (MySQL) + cron | 🔜 | E9 jalur migrasi dari nol sudah diverifikasi di MySQL kosong; langkah di [docs/deploy-vps.md](docs/deploy-vps.md) (dijalankan peneliti di server) |
 
@@ -166,8 +166,13 @@ sipokat:data-riil:import berkas.xlsx --period-start=YYYY-MM-DD --dry-run` → ta
 ---
 
 > Catatan lokal (Windows/Laragon): `php` tidak ada di PATH; pakai
-> `C:\laragon\bin\php\php-8.4.25-nts-Win32-vs17-x64\php.exe`. `pdo_sqlite` tidak aktif di php.ini, jadi tes
-> dijalankan dengan `php -d extension=pdo_sqlite -d extension=sqlite3 vendor/pestphp/pest/bin/pest`
+> `C:\laragon\bin\php\php-8.3.33-nts-Win32-vs16-x64\php.exe`. **Jangan pakai yang 8.4.x** (per
+> 2026-10-08 Laragon memperbarui 8.4.25 menjadi 8.4.26, dan keduanya diblokir Windows Application
+> Control: "An Application Control policy has blocked this file", kode 0xC0E90002). Build vs16 yang
+> lebih lama lolos. Kalau 8.4.x perlu dipakai, yang harus diurus adalah pengecualian kebijakan
+> Application Control di Windows, bukan VC++ redistributable.
+> `pdo_sqlite` tidak aktif di php.ini, jadi tes dijalankan dengan
+> `php -d extension=pdo_sqlite -d extension=sqlite3 vendor/pestphp/pest/bin/pest`
 > (bukan `artisan test`). `artisan tinker` tersangkut prompt interaktif jangan dipakai.
 > Riwayat rencana sebelum revisi (Section 12–14 lama: rak obat dihapus, kategori dikunci tanpa CRUD kini 3 golongan: Obat Bebas, Obat Keras, Alat Kesehatan, satuan
 > kemasan) tetap berlaku dan sudah tercermin di kode; dokumentasinya ada di git history.

@@ -33,7 +33,7 @@
 | Bab III 3.1 Tahapan Penelitian | ✅ Draft (Prototyping) |
 | Bab III 3.2 Tahapan Awal | 🟡 Draft (menunggu data lapangan 3.2.2–3.2.4) |
 | Bab III 3.3 Perencanaan | ✅ Draft |
-| Bab III 3.4.1 Perancangan Sistem | ✅ Draft (UML + ERD, gambar via UML-plan.md) |
+| Bab III 3.4.1 Perancangan Sistem | ✅ Diringkas 2026-12-03: hanya metode perancangan; diagram dan basis data pindah ke Bab IV 4.1 |
 | Bab III 3.4.2 Penentuan Kriteria | ✅ Draft (tabel skala arah natural) |
 | Bab III 3.4.3 Perumusan Model SAW | ✅ Draft (langkah 1–7) |
 | Bab III 3.4.4 Perhitungan & Prioritas | ✅ Draft (contoh ilustrasi 5 obat; data nyata → Bab IV) |
@@ -52,11 +52,11 @@
 
 > **Catatan penyusunan:** bagian bertanda `【ISI DARI WAWANCARA/OBSERVASI: ...】` wajib diisi dengan temuan nyata dari Apotek Anugrah Husada (lihat `instrumen_pengumpulan_data.md`). Jangan dikarang kalimat di sekitarnya sudah dirancang agar tetap utuh setelah angka dimasukkan.
 
-Apotek memegang peran penting dalam rantai distribusi obat sehingga membutuhkan pengelolaan inventory yang akurat, termasuk pemantauan masa kedaluwarsa untuk mencegah kerugian finansial sekaligus menjamin keamanan obat yang diterima masyarakat (Bangun et al., 2023). Namun pada banyak apotek pengelolaan masih dilakukan secara manual sehingga **otomatisasi dan pengolahan data belum berjalan optimal**. Kondisi ini juga terjadi di Apotek Anugrah Husada, Demak. Berdasarkan observasi dan wawancara awal yang dilakukan peneliti, apotek yang mengelola sekitar 【ISI DARI WAWANCARA: jumlah jenis obat】 jenis obat ini masih mencatat transaksi dan stok melalui buku catatan dan Microsoft Excel, dengan pencatatan obat masuk dan keluar dilakukan 【ISI DARI OBSERVASI: cara/pelaku pencatatan】, sehingga tidak efisien dan rentan kesalahan manusia (*human error*) yang mempersulit pengambilan keputusan pengadaan (Maulana et al., 2025).
+Apotek memegang peran penting dalam rantai distribusi obat sehingga membutuhkan pengelolaan inventory yang akurat, termasuk pemantauan masa kedaluwarsa untuk mencegah kerugian finansial sekaligus menjamin keamanan obat yang diterima masyarakat (Bangun et al., 2023). Namun pada banyak apotek pengelolaan masih dilakukan secara manual sehingga **otomatisasi dan pengolahan data belum berjalan optimal**. Kondisi ini juga terjadi di Apotek Anugrah Husada, Demak. Berdasarkan observasi dan wawancara awal yang dilakukan peneliti, apotek yang mengelola sekitar 500 hingga 1.500 jenis obat ini masih mencatat transaksi dan stok melalui buku catatan dan Microsoft Excel, dengan pencatatan obat masuk dan keluar dilakukan secara manual oleh apoteker ke buku catatan lalu dipindahkan ke kartu stok di gudang, sehingga tidak efisien dan rentan kesalahan manusia (*human error*) yang mempersulit pengambilan keputusan pengadaan (Maulana et al., 2025).
 
 Pengelolaan manual tersebut menimbulkan sejumlah dampak nyata. Data stok yang tercatat sering tidak sesuai dengan jumlah fisik di gudang, kondisi kehabisan stok (*stock out*) baru diketahui saat obat habis, dan sebagian obat terlanjur kedaluwarsa sehingga harus dimusnahkan dan menimbukan kerugian (Syam et al., 2025). Lebih mendasar lagi, **proses penentuan prioritas obat yang harus dipesan ulang (*restock*) belum berjalan otomatis** dan masih bergantung pada perkiraan pengelola tanpa analisis terstruktur. Karena itu diperlukan sistem inventory berbasis web yang mengelola data secara terpusat sekaligus memberi notifikasi stok menipis dan obat mendekati kedaluwarsa (Hastuti et al., 2025). sistem ini sekaligus menjadi fondasi, karena data stok, penjualan, harga beli, dan masa kedaluwarsa di dalamnya merupakan sumber data bagi pengambilan keputusan restock.
 
-Penentuan prioritas restock tersebut melibatkan beberapa faktor yang saling bertentangan, yaitu jumlah stok, tingkat permintaan, sisa masa kedaluwarsa, dan harga beli, sehingga tergolong pengambilan keputusan multi-kriteria (*Multi Attribute Decision Making*) yang menuntut Sistem Pendukung Keputusan (SPK). Terdapat beberapa pendekatan untuk menyelesaikannya: *machine learning* dapat memprediksi permintaan tetapi memerlukan data historis dalam jumlah besar dan kurang transparan bagi pengguna awam, sedangkan metode SPK/MADM seperti *Simple Additive Weighting* (SAW), *Weighted Product* (WP), dan *Technique for Order Preference by Similarity to Ideal Solution* (TOPSIS) dirancang khusus untuk perankingan berbasis kriteria terbobot. Penelitian terdahulu menunjukkan metode SPK ini efektif, namun umumnya berhenti pada proses perankingan dan belum terintegrasi ke sistem operasional. Pada konteks apotek pun SAW lebih diarahkan untuk pemilihan supplier (Lubis & Rosnelly, 2026), bukan penentuan prioritas restock yang datanya bersumber langsung dari transaksi inventory harian.
+Penentuan prioritas restock tersebut melibatkan beberapa faktor yang saling bertentangan, yaitu ketersediaan stok, tingkat permintaan, sisa masa kedaluwarsa, dan harga beli, sehingga tergolong pengambilan keputusan multi-kriteria (*Multi Attribute Decision Making*) yang menuntut Sistem Pendukung Keputusan (SPK). Terdapat beberapa pendekatan untuk menyelesaikannya: *machine learning* dapat memprediksi permintaan tetapi memerlukan data historis dalam jumlah besar dan kurang transparan bagi pengguna awam, sedangkan metode SPK/MADM seperti *Simple Additive Weighting* (SAW), *Weighted Product* (WP), dan *Technique for Order Preference by Similarity to Ideal Solution* (TOPSIS) dirancang khusus untuk perankingan berbasis kriteria terbobot. Penelitian terdahulu menunjukkan metode SPK ini efektif, namun umumnya berhenti pada proses perankingan dan belum terintegrasi ke sistem operasional. Pada konteks apotek pun SAW lebih diarahkan untuk pemilihan supplier (Lubis & Rosnelly, 2026), bukan penentuan prioritas restock yang datanya bersumber langsung dari transaksi inventory harian.
 
 Berdasarkan pertimbangan tersebut, penelitian ini memilih metode **SAW** karena perhitungannya sederhana, transparan, dan hasilnya mudah ditelusuri oleh apoteker maupun pengelola persediaan (Pasaribu, 2023). Dibandingkan WP dan TOPSIS, SAW lebih mudah diterapkan dan penelitian terdahulu menunjukkan akurasinya tertinggi, yaitu sebesar 0,940 (Junaidi Muhammad & Ridha Rasyid, 2024). Untuk mengisi kesenjangan yang ada, penelitian ini merancang dan membangun sistem inventory obat berbasis web yang terintegrasi dengan SPK metode SAW pada Apotek Anugrah Husada. Melalui sistem ini, penentuan prioritas restock diharapkan dihasilkan secara objektif dan terukur, ditopang oleh pengelolaan data obat, stok, obat masuk, dan obat keluar yang terintegrasi serta pemantauan stok menipis dan masa kedaluwarsa yang berjalan otomatis.
 
@@ -64,7 +64,7 @@ Berdasarkan pertimbangan tersebut, penelitian ini memilih metode **SAW** karena 
 
 Berdasarkan latar belakang yang telah diuraikan, rumusan masalah dalam penelitian ini adalah sebagai berikut.
 
-1. Bagaimana menerapkan metode *Simple Additive Weighting* (SAW) dalam sistem pendukung keputusan untuk menentukan prioritas restock obat berdasarkan kriteria jumlah stok, tingkat permintaan, masa kedaluwarsa, dan harga beli pada Apotek Anugrah Husada?
+1. Bagaimana menerapkan metode *Simple Additive Weighting* (SAW) dalam sistem pendukung keputusan untuk menentukan prioritas restock obat berdasarkan kriteria ketersediaan stok, tingkat permintaan, masa kedaluwarsa, dan harga beli pada Apotek Anugrah Husada?
 2. Bagaimana merancang dan membangun sistem inventory obat berbasis web yang mampu mengelola data obat, stok, obat masuk, dan obat keluar secara terintegrasi dan akurat sebagai fondasi data bagi perhitungan metode SAW?
 3. Bagaimana sistem dapat memantau stok menipis dan masa kedaluwarsa secara otomatis untuk mengurangi risiko kehabisan stok dan obat kedaluwarsa?
 
@@ -72,17 +72,21 @@ Berdasarkan latar belakang yang telah diuraikan, rumusan masalah dalam penelitia
 
 Agar penelitian ini lebih terarah dan tidak melebar, ditetapkan batasan masalah sebagai berikut.
 
-1. Sistem pendukung keputusan menggunakan metode *Simple Additive Weighting* (SAW) dengan empat kriteria, yaitu jumlah stok, tingkat permintaan, masa kedaluwarsa, dan harga beli. Penelitian ini tidak menggunakan metode prediksi kompleks seperti *machine learning*.
-2. Sistem inventory mencakup pengelolaan data obat, stok, obat masuk berupa penerimaan dari pemasok, dan obat keluar berupa penjualan atau pengeluaran. Penjualan dicatat hanya untuk pengurangan stok dan sumber data permintaan, tidak mencakup resep elektronik, kasir atau *point of sale*, maupun manajemen keuangan.
-3. Pemantauan stok menipis dan masa kedaluwarsa dilakukan berdasarkan data yang dimasukkan ke dalam sistem, tanpa menggunakan sensor fisik maupun perangkat keras tambahan.
-4. Objek penelitian terbatas pada Apotek Anugrah Husada di Demak sehingga data dan kebutuhan sistem menyesuaikan kondisi apotek tersebut.
-5. Sistem ditujukan untuk penggunaan pada satu apotek dan tidak mencakup pengelolaan multi cabang.
+1. Sistem pendukung keputusan menggunakan metode *Simple Additive Weighting* (SAW) dengan empat kriteria, yaitu ketersediaan stok, tingkat permintaan, masa kedaluwarsa, dan harga beli. Keempatnya dioperasionalkan di dalam sistem sebagai rasio stok tersedia terhadap batas stok minimum obat (C1), jumlah permintaan per bulan dalam satuan jual (C2), sisa hari menuju tanggal kedaluwarsa batch terjauh yang masih bersisa (C3), dan harga pokok persediaan rata-rata bergerak (C4), sebagaimana diuraikan pada subbab 3.4.2. Penelitian ini tidak menggunakan metode prediksi kompleks seperti *machine learning*.
+2. Keluaran metode SAW berupa **urutan prioritas** obat yang perlu dipesan ulang, bukan jumlah yang harus dipesan. Jumlah pada dokumen pesanan pembelian yang dibentuk dari hasil perangkingan hanya berupa saran bawaan yang masih dapat diubah petugas.
+3. Sistem inventory mencakup pengelolaan data obat, stok, obat masuk berupa penerimaan dari pemasok, dan obat keluar berupa penjualan atau pengeluaran. Penjualan dicatat hanya untuk pengurangan stok dan sumber data permintaan, tidak mencakup resep elektronik, kasir atau *point of sale*, maupun manajemen keuangan.
+4. Data penjualan yang dipakai pada Bab IV merupakan **data simulasi** yang metodologinya disetujui dosen pembimbing, bukan catatan penjualan historis apotek, karena apotek belum memiliki pencatatan penjualan secara digital. Simulasi dibangkitkan dari stok yang benar-benar diterima menurut faktur pembelian, dengan harga jual sebesar harga pokok ditambah margin tetap, dan pengurangan stoknya mengikuti mekanisme yang sama dengan penjualan yang diinput melalui formulir.
+5. Skala konversi nilai untuk kriteria tingkat permintaan (C2) dan harga pokok (C4) ditetapkan satu set untuk seluruh satuan jual, sehingga obat bersatuan tablet, strip, botol, maupun kaleng dinilai dengan ambang yang sama pada kedua kriteria tersebut.
+6. Pemantauan stok menipis dan masa kedaluwarsa dilakukan berdasarkan data yang dimasukkan ke dalam sistem, tanpa menggunakan sensor fisik maupun perangkat keras tambahan.
+7. Penanganan obat kedaluwarsa maupun obat rusak dilakukan melalui menu Stok Opname sebagai penyesuaian stok per batch, tidak melalui dokumen retur tersendiri kepada pedagang besar farmasi.
+8. Objek penelitian terbatas pada Apotek Anugrah Husada di Demak sehingga data dan kebutuhan sistem menyesuaikan kondisi apotek tersebut.
+9. Sistem ditujukan untuk penggunaan pada satu apotek dan tidak mencakup pengelolaan multi cabang.
 
 ## 1.4 Tujuan Penelitian
 
 Berdasarkan rumusan masalah yang telah ditetapkan, tujuan penelitian ini adalah sebagai berikut.
 
-1. Menerapkan metode *Simple Additive Weighting* (SAW) sebagai sistem pendukung keputusan untuk menentukan prioritas restock obat berdasarkan kriteria jumlah stok, tingkat permintaan, masa kedaluwarsa, dan harga beli secara objektif dan terukur.
+1. Menerapkan metode *Simple Additive Weighting* (SAW) sebagai sistem pendukung keputusan untuk menentukan prioritas restock obat berdasarkan kriteria ketersediaan stok, tingkat permintaan, masa kedaluwarsa, dan harga beli secara objektif dan terukur.
 2. Merancang dan membangun sistem inventory obat berbasis web yang mampu mengelola data obat, stok, obat masuk, dan obat keluar secara terintegrasi dan akurat sebagai fondasi data bagi perhitungan metode SAW.
 3. Mengembangkan fitur pemantauan stok menipis dan masa kedaluwarsa secara otomatis untuk mengurangi risiko kehabisan stok dan obat kedaluwarsa.
 
@@ -149,13 +153,32 @@ Tailwind CSS adalah framework CSS dengan pendekatan utility first yang menyediak
 
 ### 2.2.5 UML (Unified Modeling Language)
 
-> **Catatan penyusunan:** pertahankan naskah proposal (definisi UML sebagai alat perancangan sistem berorientasi objek beserta tabel simbol). Simpan simbol untuk diagram yang benar-benar dipakai di Bab III, yaitu Use Case Diagram (Tabel 2.2) dan Activity Diagram (Tabel 2.4). Class Diagram (Tabel 2.3) dan Sequence Diagram (Tabel 2.5) tidak dipakai di Bab III boleh dihapus dari Bab II.
+> **Catatan penyusunan:** pertahankan naskah proposal (definisi UML sebagai alat perancangan sistem berorientasi objek beserta tabel simbol). Simpan simbol untuk diagram yang benar-benar dipakai pada rancangan (Bab IV 4.1), yaitu Use Case Diagram (Tabel 2.2) dan Activity Diagram (Tabel 2.4). Class Diagram (Tabel 2.3) dan Sequence Diagram (Tabel 2.5) tidak dipakai, boleh dihapus dari Bab II.
 
-### 2.2.6 Sistem Pendukung Keputusan (SPK)
+### 2.2.6 Entity Relationship Diagram (ERD)
+
+*Entity Relationship Diagram* (ERD) adalah model data konseptual yang menggambarkan data yang disimpan sistem sebagai himpunan entitas, atribut yang melekat pada setiap entitas, dan relasi antarentitas 【sitasi: rujukan ERD dari buku atau jurnal basis data, jangan dikarang】. ERD dibuat sebelum basis data dibangun agar struktur tabel dan hubungan antartabel dapat diperiksa terlebih dahulu. Penelitian ini memakai notasi Chen, yang simbolnya disajikan pada Tabel 2.x.
+
+**Tabel 2.x. Simbol ERD Notasi Chen**
+
+| No | Simbol | Nama | Keterangan |
+|---|---|---|---|
+| 1 | Persegi panjang | Entitas | Objek yang datanya disimpan, mis. Obat atau Penjualan. Satu entitas menjadi satu tabel. |
+| 2 | Oval | Atribut | Sifat atau data yang dimiliki entitas atau relasi, mis. nama obat. |
+| 3 | Oval dengan nama digaris bawah | Atribut kunci (*primary key*) | Atribut yang nilainya unik dan membedakan satu data dengan data lain. |
+| 4 | Belah ketupat | Relasi | Hubungan antara dua entitas, diberi nama berupa kata kerja, mis. Menjual. |
+| 5 | Garis | Penghubung | Menghubungkan atribut ke entitas atau relasi, serta entitas ke relasi. |
+| 6 | Angka 1, N, atau M pada garis | Kardinalitas | Jumlah data entitas yang dapat terlibat dalam relasi. |
+
+Kardinalitas relasi terdiri atas tiga jenis. Relasi satu ke satu (1:1) berarti satu data pada entitas pertama berhubungan dengan tepat satu data pada entitas kedua. Relasi satu ke banyak (1:N) berarti satu data pada entitas pertama dapat berhubungan dengan banyak data pada entitas kedua, sedangkan setiap data pada entitas kedua hanya berhubungan dengan satu data pada entitas pertama. Relasi banyak ke banyak (M:N) berarti data pada kedua entitas dapat saling berhubungan dengan banyak data; pada basis data, relasi M:N diwujudkan sebagai tabel tersendiri yang menyimpan atribut relasi tersebut.
+
+> **Catatan penyusunan:** nomor Tabel 2.x mengikuti tabel simbol UML di 2.2.5. Bila Class Diagram (Tabel 2.3) dan Sequence Diagram (Tabel 2.5) dihapus, tabel ini menjadi Tabel 2.4 dan Tabel Perbandingan Metode menjadi Tabel 2.5. Simbol "entitas lemah" dan relasi 1:1 tidak dipakai di rancangan, tetapi definisi 1:1 tetap ditulis agar ketiga jenis kardinalitas lengkap.
+
+### 2.2.7 Sistem Pendukung Keputusan (SPK)
 
 Sistem Pendukung Keputusan atau Decision Support System adalah sistem berbasis komputer yang mengolah data menjadi informasi untuk mendukung penyelesaian masalah pengambilan keputusan secara optimal (Rahayu et al., 2025). SPK banyak digunakan untuk menangani persoalan yang melibatkan banyak kriteria sekaligus, atau dikenal sebagai Multi Attribute Decision Making (MADM). Salah satu metode yang umum digunakan dalam MADM adalah Simple Additive Weighting (SAW) karena prosedur perhitungannya sederhana dan transparan. Dalam penelitian ini, SPK diterapkan sebagai model pengambilan keputusan untuk menentukan prioritas restock obat pada sistem inventory apotek.
 
-### 2.2.7 Simple Additive Weighting (SAW)
+### 2.2.8 Simple Additive Weighting (SAW)
 
 Simple Additive Weighting (SAW) adalah metode dalam Sistem Pendukung Keputusan yang digunakan untuk menentukan alternatif terbaik berdasarkan sejumlah kriteria dengan cara menjumlahkan nilai terbobot dari setiap kriteria (Hanif et al., 2025). Metode ini sering digunakan karena proses perhitungannya mudah dan hasilnya mudah dipahami. Dalam metode SAW, kriteria dibagi menjadi dua kategori, yaitu kriteria cost yang nilainya semakin kecil semakin baik, dan kriteria benefit yang nilainya semakin besar semakin baik. Pengelompokan ini menentukan cara normalisasi yang digunakan.
 
@@ -175,15 +198,15 @@ Keterangan. Vi adalah nilai preferensi alternatif ke-i. Wj adalah bobot kriteria
 
 Penerapan metode SAW secara rinci pada studi kasus Apotek Anugrah Husada, meliputi langkah perhitungan, penentuan kriteria, pembobotan, hingga contoh perangkingan, dibahas pada Bab III.
 
-### 2.2.8 Weighted Product (WP)
+### 2.2.9 Weighted Product (WP)
 
 > **Catatan penyusunan:** pertahankan naskah proposal (definisi WP dan rumus `Si = Π xij^wj`). Dipertahankan sebagai dasar perbandingan metode pada 2.2.9.
 
-### 2.2.9 Technique for Order Preference by Similarity to Ideal Solution (TOPSIS)
+### 2.2.10 Technique for Order Preference by Similarity to Ideal Solution (TOPSIS)
 
 > **Catatan penyusunan:** pertahankan naskah proposal (definisi TOPSIS dan langkah umumnya). Dipertahankan sebagai dasar perbandingan metode pada 2.2.9.
 
-### 2.2.10 Perbandingan SAW, WP, dan TOPSIS
+### 2.2.11 Perbandingan SAW, WP, dan TOPSIS
 
 > **Catatan penyusunan:** pertahankan naskah proposal (Tabel 2.6 Perbandingan Metode beserta kesimpulan bahwa SAW paling sesuai karena sederhana, transparan, dan mudah dipahami). Tidak ada perubahan.
 
@@ -191,7 +214,7 @@ Penerapan metode SAW secara rinci pada studi kasus Apotek Anugrah Husada, melipu
 
 > **Catatan penyusunan:** bagian bertanda `【...】` diisi dari hasil observasi dan wawancara (lihat `instrumen_pengumpulan_data.md` bagian A). Fokus sub-bab ini adalah mendeskripsikan objek, bukan mengulang permasalahan (sudah di Bab I) maupun solusi (dibahas di Bab III).
 
-Objek penelitian ini adalah Apotek Anugrah Husada, sebuah sarana pelayanan kefarmasian yang berlokasi di 【alamat atau wilayah, Demak】 dan telah beroperasi sejak 【tahun berdiri】. Apotek ini berperan penting dalam menyediakan kebutuhan obat bagi masyarakat sekitar, meliputi 【cakupan layanan, misalnya obat bebas, obat bebas terbatas, obat keras dengan resep, serta alat kesehatan】, dengan jam operasional 【jam buka】. Dalam kegiatan sehari-hari, apotek mengelola sekitar 【jumlah jenis obat】 jenis obat yang berasal dari 【jumlah atau sebutan pemasok, misalnya beberapa pedagang besar farmasi】. Kegiatan operasional apotek dijalankan oleh 【jumlah dan peran pengelola, misalnya seorang apoteker penanggung jawab, petugas apotek, dan pemilik】, yang masing-masing menangani proses penerimaan obat dari pemasok, penyimpanan dan penataan obat pada rak, pelayanan penjualan kepada pelanggan, serta pemantauan ketersediaan stok. Ruang lingkup pengelolaan yang cukup luas inilah yang menuntut pencatatan inventory secara akurat dan terstruktur agar pelayanan tetap berjalan optimal.
+Objek penelitian ini adalah Apotek Anugrah Husada, sebuah sarana pelayanan kefarmasian yang berlokasi di Desa Raji, Kecamatan Demak, Kabupaten Demak dan telah beroperasi sejak 2020. Apotek ini berperan penting dalam menyediakan kebutuhan obat bagi masyarakat sekitar, meliputi obat bebas, obat keras, dan alat kesehatan, dengan jam operasional pukul 08.00 sampai 21.00. Dalam kegiatan sehari-hari, apotek mengelola sekitar 500 hingga 1.500 jenis obat yang berasal dari lima hingga sepuluh pedagang besar farmasi (PBF). Kegiatan operasional apotek dijalankan oleh enam orang pegawai yang terdiri atas 【peran pengelola, misalnya seorang apoteker penanggung jawab, petugas apotek, dan pemilik】, yang masing-masing menangani proses penerimaan obat dari pemasok, penyimpanan dan penataan obat pada rak, pelayanan penjualan kepada pelanggan, serta pemantauan ketersediaan stok. Ruang lingkup pengelolaan yang cukup luas inilah yang menuntut pencatatan inventory secara akurat dan terstruktur agar pelayanan tetap berjalan optimal.
 
 Namun, hingga saat penelitian ini dilakukan, pengelolaan inventory di Apotek Anugrah Husada masih dilaksanakan secara manual dengan menggunakan buku catatan dan lembar kerja Microsoft Excel. Buku catatan umumnya digunakan untuk mencatat transaksi harian obat masuk dan obat keluar, sedangkan Microsoft Excel digunakan untuk merekap data stok. Kedua media tersebut belum saling terhubung, sehingga informasi stok, harga, dan masa kedaluwarsa tersimpan secara terpisah dan tidak terintegrasi dalam satu sistem. Pemeriksaan ketersediaan stok maupun masa kedaluwarsa obat masih dilakukan dengan menelusuri catatan secara manual sehingga membutuhkan waktu dan rentan tidak akurat. Kondisi pengelolaan seperti inilah yang menjadi dasar dilakukannya penelitian ini. Adapun uraian permasalahan secara lengkap telah dibahas pada Bab I, sedangkan analisis kebutuhan beserta perancangan solusinya dibahas pada Bab III.
 
@@ -215,7 +238,7 @@ Adapun tahapan penelitian yang dilakukan diuraikan sebagai berikut.
 
 1. *Communication*. Tahap komunikasi dilakukan untuk mengumpulkan informasi dan data awal melalui studi literatur, observasi, wawancara, dan studi dokumentasi di Apotek Anugrah Husada. Tahap ini menghasilkan pemahaman terhadap proses bisnis dan identifikasi permasalahan. Rincian tahap ini dibahas pada subbab 3.2.
 2. *Planning*. Tahap perencanaan dilakukan untuk menentukan kebutuhan sistem secara menyeluruh, meliputi kebutuhan pengguna, kebutuhan fungsional, kebutuhan non-fungsional, serta kebutuhan perangkat lunak dan perangkat keras. Rincian tahap ini dibahas pada subbab 3.3.
-3. *Modeling*. Tahap pemodelan dilakukan untuk merancang alur sistem, struktur data, dan model Sistem Pendukung Keputusan metode SAW, meliputi perancangan sistem, penentuan kriteria, perumusan model, serta perhitungan dan penentuan prioritas. Rincian tahap ini dibahas pada subbab 3.4.
+3. *Modeling*. Tahap pemodelan dilakukan untuk merancang alur sistem, struktur data, dan model Sistem Pendukung Keputusan metode SAW, meliputi perancangan sistem, penentuan kriteria, perumusan model, serta perhitungan dan penentuan prioritas. Rincian tahap ini dibahas pada subbab 3.4, sedangkan hasil rancangan sistemnya (use case, activity diagram, dan basis data) disajikan pada subbab 4.1.
 4. *Construction*. Tahap konstruksi dilakukan untuk membangun sistem berdasarkan hasil pemodelan, yang mencakup penulisan kode program dan pengujian sistem. Rincian tahap ini dibahas pada subbab 3.5 dan 3.6.
 
 ## 3.2 Tahapan Awal
@@ -230,11 +253,11 @@ Studi literatur dilakukan dengan mengkaji berbagai referensi yang relevan, seper
 
 ### 3.2.2 Observasi
 
-Observasi dilakukan untuk memperoleh gambaran langsung mengenai sistem yang sedang berjalan di Apotek Anugrah Husada. Pada tahap ini peneliti mengamati cara pencatatan obat masuk dan obat keluar, jumlah stok yang tersedia, cara pemantauan masa kedaluwarsa, serta cara penentuan kebutuhan restock obat. Hasil observasi menunjukkan bahwa 【temuan observasi: media pencatatan yang digunakan, cara dan pelaku pencatatan, serta kendala yang terlihat di lapangan】. Hasil ini memperlihatkan bahwa pengelolaan inventory masih dilakukan secara manual sehingga pemantauan stok secara real time menjadi sulit.
+Observasi dilakukan untuk memperoleh gambaran langsung mengenai sistem yang sedang berjalan di Apotek Anugrah Husada. Pada tahap ini peneliti mengamati cara pencatatan obat masuk dan obat keluar, jumlah stok yang tersedia, cara pemantauan masa kedaluwarsa, serta cara penentuan kebutuhan restock obat. Hasil observasi menunjukkan bahwa pencatatan dilakukan apoteker secara manual: obat yang diterima dicatat ke buku, lalu dipindahkan ke kartu stok di gudang, sedangkan obat yang perlu dipesan dicatat pada buku defekta. Stok yang menipis maupun obat yang mendekati kedaluwarsa baru diketahui saat stok opname. Pada saat itu pula ditemukan selisih antara stok fisik dan catatan sebesar 8–10%, yang umumnya disebabkan lupa mencatat dan salah tulis, terutama pada dosis obat. Hasil ini memperlihatkan bahwa pengelolaan inventory masih dilakukan secara manual sehingga pemantauan stok secara real time menjadi sulit.
 
 ### 3.2.3 Wawancara
 
-Wawancara dilakukan dengan pihak yang terlibat dalam pengelolaan inventory obat, dalam hal ini apoteker dan pemilik apotek. Tujuannya untuk memperoleh informasi yang lebih rinci mengenai permasalahan dan kebutuhan sistem. Dari hasil wawancara diperoleh informasi mengenai 【temuan wawancara: kendala pengelolaan stok, kebijakan dan pertimbangan dalam menentukan restock, serta kriteria yang dianggap penting】. Wawancara ini juga digunakan untuk menentukan kriteria dan bobot pada metode SAW berdasarkan tingkat kepentingan menurut pihak apotek, yang penerapannya dibahas pada subbab 3.4.2.
+Wawancara dilakukan dengan pihak yang terlibat dalam pengelolaan inventory obat, dalam hal ini apoteker dan pemilik apotek. Tujuannya untuk memperoleh informasi yang lebih rinci mengenai permasalahan dan kebutuhan sistem. Dari hasil wawancara diperoleh tiga temuan. Pertama, kendala pengelolaan stok berupa kekosongan obat ketika PBF tidak memiliki persediaan, dengan waktu pemulihan hampir satu bulan dan pelanggan beralih ke apotek lain selama obat kosong, serta pemusnahan sekitar 1.500 obat kedaluwarsa setiap dua tahun. Kedua, keputusan restock diambil apoteker berdasarkan kartu stok di gudang dengan stok minimal sebagai pertimbangan utama, dan penyusunan urutan prioritasnya memakan waktu sekitar satu jam per periode karena riwayat penjualan harus ditelusuri lebih dahulu. Ketiga, kriteria yang dianggap penting adalah ketersediaan stok (penting sekali), tingkat permintaan (penting), serta sisa masa kedaluwarsa dan harga beli (biasa saja). Wawancara ini juga digunakan untuk menentukan kriteria dan bobot pada metode SAW berdasarkan tingkat kepentingan menurut pihak apotek, yang penerapannya dibahas pada subbab 3.4.2.
 
 ### 3.2.4 Studi Dokumentasi
 
@@ -321,45 +344,7 @@ Tahap pemodelan merupakan bagian dari fase *modeling* yang bertujuan merancang a
 
 ### 3.4.1 Perancangan Sistem
 
-Perancangan sistem dilakukan untuk memberikan gambaran menyeluruh mengenai struktur dan alur kerja sistem inventory. Perancangan ini menggunakan diagram *Unified Modeling Language* (UML) untuk menunjukkan interaksi pengguna dengan sistem serta alur prosesnya, dan *Entity Relationship Diagram* (ERD) untuk menggambarkan struktur basis data.
-
-> **Catatan penyusunan:** gambar diagram disusun berdasarkan `docs/UML-plan.md` (berisi rancangan use case, activity, dan ERD beserta diagram Mermaid yang dapat diekspor). Setiap penanda `【Sisipkan gambar di sini】` diganti dengan gambar hasil ekspor. Sequence Diagram sengaja tidak digunakan di Bab III cukup Use Case, Activity, dan ERD.
-
-**1. Use Case Diagram**
-
-Use case diagram menggambarkan interaksi antara aktor dan sistem pada fungsi-fungsi utama. Terdapat tiga aktor, yaitu Admin, Petugas Apotek, dan Pemilik atau Manajer. Admin memiliki akses penuh terhadap sistem, termasuk mengelola data pengguna, data obat, serta kriteria dan bobot SAW. Petugas Apotek bertugas mengelola transaksi obat masuk dan obat keluar serta menjalankan proses perhitungan SPK. Pemilik atau Manajer bertugas memantau laporan inventory dan hasil rekomendasi prioritas restock sebagai dasar pengambilan keputusan. Rancangan use case diagram ditunjukkan pada Gambar 3.2.
-
-【Sisipkan gambar di sini】
-
-**Gambar 3. 2. Use Case Diagram Sistem**
-
-**2. Activity Diagram**
-
-Activity diagram menggambarkan alur proses pengelolaan inventory obat, mulai dari login, pencatatan obat masuk dan obat keluar, hingga proses perhitungan SAW dalam menentukan prioritas restock. Diagram ini menampilkan langkah-langkah aktivitas dari awal hingga akhir proses, termasuk titik keputusan seperti validasi ketersediaan stok pada pencatatan obat keluar dan validasi total bobot pada proses perhitungan SAW. Alur aktivitas proses login ditunjukkan pada Gambar 3.3, pencatatan obat masuk pada Gambar 3.4, pencatatan obat keluar pada Gambar 3.5, dan perhitungan prioritas restock pada Gambar 3.6.
-
-【Sisipkan gambar di sini】
-
-**Gambar 3. 3. Activity Diagram Login**
-
-【Sisipkan gambar di sini】
-
-**Gambar 3. 4. Activity Diagram Pencatatan Obat Masuk**
-
-【Sisipkan gambar di sini】
-
-**Gambar 3. 5. Activity Diagram Pencatatan Obat Keluar**
-
-【Sisipkan gambar di sini】
-
-**Gambar 3. 6. Activity Diagram Perhitungan Prioritas Restock**
-
-**3. Entity Relationship Diagram (ERD)**
-
-ERD digunakan untuk merancang struktur basis data dengan menggambarkan hubungan antar entitas, seperti data obat, stok, transaksi obat masuk, transaksi obat keluar, pengguna, serta entitas terkait perhitungan SAW. Diagram ini menjadi dasar dalam pembentukan tabel dan relasi pada basis data sistem. Rancangan basis data ditunjukkan pada Gambar 3.7.
-
-【Sisipkan gambar di sini】
-
-**Gambar 3. 7. Entity Relationship Diagram (ERD)**
+Perancangan sistem dilakukan untuk memberikan gambaran menyeluruh mengenai struktur dan alur kerja sistem sebelum sistem dibangun. Perancangan menggunakan dua alat bantu. Pertama, *Unified Modeling Language* (UML), yaitu *use case diagram* untuk menunjukkan interaksi setiap aktor pada Tabel 3.2 dengan fungsi sistem, dan *activity diagram* untuk menunjukkan alur proses utama beserta titik validasinya. Kedua, *Entity Relationship Diagram* (ERD) beserta struktur tabel untuk merancang basis data. Setiap use case diturunkan dari kebutuhan fungsional pada Tabel 3.3, sedangkan basis data dirancang agar setiap mutasi stok tercatat per batch sebagai sumber nilai kriteria SAW. Hasil perancangan tersebut disajikan pada Bab IV subbab 4.1.
 
 ### 3.4.2 Penentuan Kriteria
 
@@ -370,7 +355,7 @@ Kriteria yang digunakan dalam proses pengambilan keputusan ditetapkan sebagai da
 | Kode | Nama Kriteria | Jenis Kriteria | Keterangan | Bobot |
 |---|---|---|---|:---:|
 | C1 | Rasio Stok | Cost | Semakin kecil rasio terhadap batas minimum semakin prioritas | 0,30 |
-| C2 | Permintaan | Benefit | Semakin tinggi semakin prioritas | 0,30 |
+| C2 | Permintaan | Benefit |        | 0,30 |
 | C3 | Kedaluwarsa | Cost | Semakin dekat semakin prioritas | 0,20 |
 | C4 | Harga Pokok (HPP) | Cost | Semakin murah semakin prioritas | 0,20 |
 | | | | **Total** | **1,00** |
@@ -439,13 +424,13 @@ Metode *Simple Additive Weighting* (SAW) diterapkan sebagai model Sistem Penduku
 
 **1. Menentukan Alternatif**
 
-Alternatif yang dinilai adalah obat-obat yang tersedia di Apotek Anugrah Husada. Setiap obat dianggap sebagai satu alternatif yang akan dievaluasi tingkat prioritas restock-nya. Alternatif dinotasikan sebagai berikut.
+Alternatif yang dinilai adalah obat berstatus aktif yang memiliki sekurang-kurangnya satu baris kartu stok, yaitu obat yang pernah diterima dari pemasok atau pernah disesuaikan jumlahnya melalui stok opname. Obat aktif yang belum memiliki riwayat kartu stok dikecualikan dari perhitungan karena keempat kriterianya belum dapat dihitung, dan jumlah obat yang dikecualikan ditampilkan sistem bersama hasil perangkingan agar pengguna mengetahui cakupan perhitungannya. Setiap obat yang memenuhi syarat dianggap sebagai satu alternatif yang akan dievaluasi tingkat prioritas restock-nya. Alternatif dinotasikan sebagai berikut.
 
 A = {A1, A2, A3, ..., Am}
 
 **2. Menentukan Kriteria**
 
-Kriteria yang digunakan dalam evaluasi adalah jumlah stok (C1), tingkat permintaan (C2), masa kedaluwarsa (C3), dan harga beli (C4), sebagaimana telah ditetapkan pada subbab 3.4.2. Kriteria dinotasikan sebagai berikut.
+Kriteria yang digunakan dalam evaluasi adalah rasio stok terhadap batas minimum (C1), tingkat permintaan (C2), masa kedaluwarsa (C3), dan harga pokok persediaan (C4), sebagaimana telah ditetapkan pada subbab 3.4.2. Kriteria dinotasikan sebagai berikut.
 
 C = {C1, C2, C3, C4}
 
@@ -469,6 +454,8 @@ Untuk kriteria *cost*: `Rij = (Min Xij) / Xij`
 
 Pada penelitian ini, kriteria C2 bersifat *benefit* sehingga menggunakan rumus *benefit*, sedangkan kriteria C1, C3, dan C4 bersifat *cost* sehingga menggunakan rumus *cost*. Melalui rumus *cost* inilah arah prioritas untuk stok, kedaluwarsa, dan harga diterapkan, sehingga skor pada tabel skala tetap disusun dengan arah natural.
 
+Nilai maksimum yang dipakai sebagai acuan normalisasi diambil dari skor tertinggi di antara seluruh alternatif pada kriteria tersebut, sedangkan nilai minimumnya diambil dari skor terendah yang masih lebih besar dari nol. Keduanya bersumber dari sebaran data, bukan dari batas teoretis skala 1 sampai 5. Apabila suatu alternatif memperoleh skor 0, yang terjadi ketika nilai mentahnya berada di luar seluruh rentang skala, hasil normalisasinya ditetapkan 0 agar pembagian dengan nol tidak terjadi, dan skor tersebut tidak ikut menentukan nilai minimum. Dengan demikian satu alternatif yang menyimpang tidak menggeser acuan normalisasi bagi seluruh alternatif lain pada kriteria yang sama.
+
 **6. Menghitung Nilai Preferensi**
 
 Nilai preferensi setiap alternatif diperoleh dengan menjumlahkan hasil perkalian antara bobot kriteria dan nilai normalisasi, menggunakan rumus berikut.
@@ -479,7 +466,11 @@ Nilai Vi menyatakan nilai preferensi alternatif ke-i. Semakin besar nilai Vi, se
 
 **7. Perangkingan**
 
-Langkah terakhir adalah mengurutkan alternatif berdasarkan nilai preferensi Vi dari yang tertinggi ke terendah. Alternatif dengan nilai preferensi tertinggi menjadi prioritas utama untuk pengadaan ulang. Hasil perangkingan ini kemudian ditampilkan oleh sistem sebagai rekomendasi pengambilan keputusan restock. Contoh penerapan seluruh tahapan ini dengan data obat disajikan pada subbab 3.4.4.
+Langkah terakhir adalah mengurutkan alternatif berdasarkan nilai preferensi Vi dari yang tertinggi ke terendah. Alternatif dengan nilai preferensi tertinggi menjadi prioritas utama untuk pengadaan ulang.
+
+Penomoran peringkat menggunakan **peringkat padat**, yang pada sistem disebut "Tingkat": alternatif dengan nilai Vi yang sama menerima nomor tingkat yang sama, dan nomor berikutnya melanjutkan tanpa melompat. Cara ini dipilih karena skala penilaian 1 sampai 5 membuat nilai Vi kembar wajar terjadi dalam jumlah banyak, sehingga penomoran urut 1, 2, 3 akan memberi kesan adanya perbedaan prioritas yang sebenarnya tidak ada. Untuk keperluan urutan tampil, obat dengan Vi kembar diurutkan lebih lanjut berdasarkan rasio stok, lalu tingkat permintaan, lalu sisa masa kedaluwarsa.
+
+Hasil perangkingan ini kemudian ditampilkan oleh sistem sebagai rekomendasi pengambilan keputusan restock, dilengkapi tanda bagi obat yang sudah tercantum pada pesanan pembelian yang belum selesai agar tidak dipesan dua kali. Contoh penerapan seluruh tahapan ini dengan data obat disajikan pada subbab 3.4.4.
 
 ### 3.4.4 Perhitungan dan Penentuan Prioritas
 
