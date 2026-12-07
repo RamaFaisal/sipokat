@@ -41,7 +41,6 @@ class OrdersTable
             ])
             ->recordActions([
                 ViewAction::make(),
-                // Tidak ada edit (S6): salah input → hapus → buat ulang.
                 DeleteAction::make()
                     ->modalDescription('Stok yang terjual akan dikembalikan ke batch asalnya.'),
             ])

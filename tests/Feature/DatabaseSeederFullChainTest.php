@@ -13,11 +13,6 @@ use Database\Seeders\PurchaseOrderSeeder;
 use Database\Seeders\SawCriteriaSeeder;
 use Database\Seeders\SimulasiPenjualanSeeder;
 
-/**
- * `DatabaseSeeder::run()` penuh (rencana-sidang-2026-10 §3): pada deploy baru, `db:seed`
- * harus membuat tiap menu langsung terisi tanpa berkas lokal (obat riil, faktur riil,
- * contoh PO, simulasi penjualan) dan aman dijalankan dua kali (idempoten).
- */
 beforeEach(function () {
     User::factory()->create();
     $this->seed(MasterDataSeeder::class);
@@ -42,7 +37,6 @@ it('menjalankan seluruh rantai seeder tanpa galat dan mengisi tiap menu', functi
         ->and(PurchaseOrder::count())->toBeGreaterThan(0)
         ->and(Order::count())->toBeGreaterThan(0);
 
-    // Tidak ada obat yang terjual melebihi stok tersedianya.
     $stockCard = app(App\Services\StockCardService::class);
     foreach (Medicine::all() as $medicine) {
         expect($stockCard->availableStock($medicine->id))->toBeGreaterThanOrEqual(0);
@@ -76,8 +70,6 @@ it('menomori dokumen seeder sesuai tanggal dokumennya, bukan tanggal seeder dija
     $this->seed(FakturNpmSeeder::class);
     $this->seed(SimulasiPenjualanSeeder::class);
 
-    // Penjualan simulasi tersebar ke belakang; nomornya harus ikut tanggal penjualan
-    // supaya lampiran Bab IV tidak memperlihatkan dokumen bertanggal Mei bernomor September.
     Order::query()->get(['order_code', 'order_date'])->each(function (Order $order) {
         expect(substr($order->order_code, strlen(Order::CODE_PREFIX), 8))
             ->toBe($order->order_date->format('Ymd'));

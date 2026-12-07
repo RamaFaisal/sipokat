@@ -3,27 +3,8 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Satuan obat diganti dari bentuk sediaan (Tablet/Kapsul/Sirup/Botol/Salep)
- * menjadi satuan kemasan yang dipakai apotek: Pcs, Strip, Flask, Sachet, Box,
- * Tube.
- *
- *  1. Pastikan satuan final ada.
- *  2. Remap setiap obat dari satuan lama ke satuan final.
- *  3. Hapus satuan lama.
- *  4. Tulis ulang segmen satuan pada medicines.code supaya cocok dengan alias
- *     satuan baru (format {APP}/{NAMA+DOSIS}/{KATEGORI}/{SATUAN}/{URUT}).
- *
- * PENTING - medicines.unit_id memakai ON DELETE CASCADE. Menghapus satuan lama
- * tanpa me-remap obatnya lebih dulu akan ikut menghapus obatnya. Urutan di up()
- * sengaja: remap dulu, baru hapus.
- *
- * down() tidak bisa memulihkan satuan lama maupun segmen kode lamanya - keduanya
- * tidak tersimpan di mana pun setelah satuan lama dihapus.
- */
 return new class extends Migration
 {
-    /** Satuan final beserta aliasnya (alias dipakai segmen kode obat). */
     private const FINAL_UNITS = [
         'Pcs' => 'PCS',
         'Strip' => 'STR',
@@ -33,11 +14,6 @@ return new class extends Migration
         'Tube' => 'TUB',
     ];
 
-    /**
-     * Pemetaan satuan lama (lowercase) -> satuan final.
-     * Sediaan padat dijual per strip, cairan per flask, semisolid per tube.
-     * Satuan lama di luar daftar ini jatuh ke DEFAULT_UNIT.
-     */
     private const UNIT_REMAP = [
         'tablet' => 'Strip',
         'kapsul' => 'Strip',
@@ -53,8 +29,6 @@ return new class extends Migration
         DB::transaction(function () {
             $finalIds = $this->ensureFinalUnits();
 
-            // Sengaja pakai query builder supaya baris soft-deleted ikut ter-remap;
-            // kalau tertinggal, baris itu akan terhapus permanen oleh cascade.
             $obsolete = DB::table('units')
                 ->whereNotIn('id', array_values($finalIds))
                 ->get(['id', 'name']);
@@ -70,7 +44,6 @@ return new class extends Migration
                     ]);
             }
 
-            // Aman dihapus: tidak ada lagi obat yang menunjuk ke sini.
             DB::table('units')
                 ->whereNotIn('id', array_values($finalIds))
                 ->delete();
@@ -81,13 +54,8 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Tidak dapat dibalik: satuan lama dan segmen kode lamanya tidak
-        // tersimpan di mana pun setelah satuan lama dihapus.
     }
 
-    /**
-     * @return array<string,int> nama satuan final -> id
-     */
     private function ensureFinalUnits(): array
     {
         $ids = [];
@@ -117,11 +85,6 @@ return new class extends Migration
         return $ids;
     }
 
-    /**
-     * Tulis ulang segmen satuan pada kode obat. Nomor urut dihitung ulang per
-     * basis kode karena penggabungan satuan (Tablet+Kapsul -> Strip,
-     * Sirup+Botol -> Flask) bisa membuat dua obat bertemu di kode yang sama.
-     */
     private function resyncMedicineCodes(): void
     {
         $rows = DB::table('medicines')
@@ -139,7 +102,6 @@ return new class extends Migration
         foreach ($rows as $row) {
             $segments = explode('/', $row->code);
 
-            // Format tak terduga - biarkan utuh daripada merusaknya.
             if (count($segments) !== 5) {
                 continue;
             }
@@ -156,8 +118,6 @@ return new class extends Migration
         $updates = [];
 
         foreach ($byBase as $base => $members) {
-            // Urutkan pakai nomor lama dulu supaya kode yang tidak bertabrakan
-            // mempertahankan nomornya; id sebagai pemecah imbang yang stabil.
             usort($members, function (array $a, array $b) {
                 return [$a['seq'], $a['id']] <=> [$b['seq'], $b['id']];
             });
@@ -167,8 +127,6 @@ return new class extends Migration
             }
         }
 
-        // Dua fase: parkir di nilai sementara lebih dulu supaya unique index
-        // pada code tidak terlanggar di tengah proses penulisan ulang.
         foreach (array_keys($updates) as $id) {
             DB::table('medicines')->where('id', $id)->update([
                 'code' => '~MIGRASI~'.$id,

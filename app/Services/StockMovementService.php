@@ -9,29 +9,14 @@ use App\Models\Order;
 use App\Models\ReceiveOrder;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Satu-satunya tempat kartu stok ditulis dan dihapus.
- *
- * Aturan (rencana-revisi-2026-09 Bagian 4–5):
- * - Baris D dari RO membawa lapisan (batch, ED, jejak item RO) dan harga belinya.
- * - HPP rata-rata bergerak (hpp_avg) dihitung ulang dari awal untuk obat itu setiap kali
- *   ledgernya berubah replay adalah satu-satunya jalur, tidak ada kasus khusus.
- * - Menghapus dokumen menghapus baris ledgernya sungguhan (B5), dijaga aturan R8:
- *   lapisan yang sudah dikonsumsi tidak boleh dihapus.
- *
- * Semua method mengembalikan daftar id obat yang terdampak supaya pemanggil bisa
- * menyegarkan stock_status tanpa menebak.
- */
 class StockMovementService
 {
     public function __construct(
         private StockCardService $stockCard,
     ) {}
 
-    /** Tulis satu lapisan (baris D) per item penerimaan. */
     public function recordReceipt(ReceiveOrder $receiveOrder): array
     {
-        // purchase_order_id boleh kosong form RO tidak mewajibkannya.
         $description = $receiveOrder->purchaseOrder
             ? 'Penerimaan dari '.$receiveOrder->purchaseOrder->po_number
             : 'Penerimaan '.$receiveOrder->receive_order_number;
@@ -59,12 +44,6 @@ class StockMovementService
         return $this->replayAll($affected);
     }
 
-    /**
-     * Hapus lapisan milik satu penerimaan. Ditolak bila ada lapisan yang sudah dikonsumsi (R8)
-     * koreksinya lewat Stok Opname.
-     *
-     * @throws \RuntimeException
-     */
     public function reverseReceipt(ReceiveOrder $receiveOrder): array
     {
         $layers = MedicineStock::query()->where('receive_order_id', $receiveOrder->id);
@@ -85,13 +64,6 @@ class StockMovementService
         return $this->replayAll($affected);
     }
 
-    /**
-     * Sinkronkan lapisan dengan item RO setelah RO diedit (R8): batch/ED/harga selalu boleh
-     * berubah; jumlah hanya boleh turun sampai sisa lapisan; item yang dihapus hanya boleh
-     * bila lapisannya belum dikonsumsi; item baru menjadi lapisan baru.
-     *
-     * @throws \RuntimeException
-     */
     public function syncReceipt(ReceiveOrder $receiveOrder): array
     {
         $receiveOrder->loadMissing('purchaseOrder');
@@ -138,7 +110,6 @@ class StockMovementService
             $items->forget($item->id);
         }
 
-        // Sisanya item baru → lapisan baru.
         foreach ($items as $item) {
             MedicineStock::create([
                 'medicine_id' => $item->medicine_id,
@@ -159,16 +130,10 @@ class StockMovementService
         return $this->replayAll($affected);
     }
 
-    /**
-     * Tulis entri kredit (stok keluar) untuk seluruh item penjualan, dialokasikan FEFO ke
-     * lapisan yang belum kedaluwarsa (F0, F1): satu item bisa menjadi beberapa baris C.
-     *
-     * @throws \RuntimeException bila stok tersedia tidak mencukupi.
-     */
     public function recordSale(Order $order): array
     {
         $affected = [];
-        $hppByMedicine = []; // dibaca sebelum baris C obat itu ditulis (lihat recordOpname)
+        $hppByMedicine = [];
 
         foreach ($order->items()->get() as $item) {
             $hpp = ($hppByMedicine[$item->medicine_id] ??= $this->stockCard->currentHpp($item->medicine_id)) ?? 0;
@@ -193,14 +158,6 @@ class StockMovementService
         return $this->replayAll($affected);
     }
 
-    /**
-     * Alokasi FEFO (§5.2): lapisan dengan sisa > 0 yang belum kedaluwarsa (B1), lapisan tanpa ED
-     * (data lama) paling dulu, lalu ED terdekat, lalu id.
-     *
-     * @return array<int, array{0: MedicineStock, 1: int}> pasangan [lapisan, jumlah diambil]
-     *
-     * @throws \RuntimeException bila total sisa lapisan yang layak < qty
-     */
     public function allocateFefo(int $medicineId, int $qty): array
     {
         if ($qty <= 0) {
@@ -233,13 +190,6 @@ class StockMovementService
         return $plan;
     }
 
-    /**
-     * F6: atribusikan baris C lama (tanpa lapisan) secara FEFO historis urut ED naik tanpa
-     * memandang kedaluwarsa (saat terjual dulu batch itu masih layak), lapisan tanpa ED paling
-     * dulu. Baris yang melintasi dua lapisan dipecah. Deterministik; aman dijalankan ulang.
-     *
-     * @return int jumlah satuan yang tidak bisa diatribusikan (data lama tidak konsisten)
-     */
     public function backfillLayers(int $medicineId): int
     {
         return DB::transaction(function () use ($medicineId) {
@@ -290,7 +240,6 @@ class StockMovementService
                 }
 
                 if ($left > 0) {
-                    // Tidak ada lapisan tersisa: biarkan (sebagian) tanpa atribusi, catat.
                     if ($first) {
                         $unattributed += $left;
                     } else {
@@ -307,7 +256,6 @@ class StockMovementService
         });
     }
 
-    /** Hapus entri kartu stok milik satu penjualan (sungguhan, B5), kembalikan stoknya. */
     public function reverseSale(Order $order): array
     {
         $rows = MedicineStock::query()->where('order_id', $order->id);
@@ -317,21 +265,14 @@ class StockMovementService
         return $this->replayAll($affected);
     }
 
-    /**
-     * Tulis entri kartu stok dari item-item opname yang sudah tersimpan.
-     * Baris D memakai HPP saat itu sebagai harganya; baris C menyalin HPP (S4).
-     */
     public function recordOpname(MedicineStockOpname $opname): array
     {
         $affected = [];
-        // HPP dibaca sekali per obat SEBELUM baris ditulis: baris yang baru dibuat belum punya hpp_avg
-        // (di-replay setelah loop) dan akan terbaca sebagai "belum punya HPP" bila dibaca di dalam loop.
         $hppByMedicine = [];
 
         foreach ($opname->medicineStockOpnameItems()->get() as $item) {
             $hpp = $hppByMedicine[$item->medicine_id] ??= $this->stockCard->currentHpp($item->medicine_id);
 
-            // Penambahan hanya untuk obat yang sudah punya HPP; stok awal obat baru lewat RO (§7.3).
             if ($item->type_account === 'D' && $hpp === null) {
                 $medicine = Medicine::find($item->medicine_id);
                 throw new \RuntimeException(
@@ -346,9 +287,6 @@ class StockMovementService
                 'medicine_id' => $item->medicine_id,
                 'qty' => $item->qty,
                 'type_account' => $item->type_account,
-                // Pengurangan menunjuk lapisan yang dikoreksi (termasuk lapisan kedaluwarsa satu-satunya
-                // jalan mengeluarkannya, F1). Penambahan membuat lapisan baru dengan batch/ED yang disebut,
-                // atau menyalin batch/ED lapisan acuan (selisih lebih pada batch yang ada).
                 'layer_stock_id' => $isOut ? $item->layer_stock_id : null,
                 'batch_number' => $isOut ? null : ($item->batch_number ?? $layer?->batch_number),
                 'expired_date' => $isOut ? null : ($item->expired_date ?? $layer?->expired_date),
@@ -365,11 +303,6 @@ class StockMovementService
         return $this->replayAll($affected);
     }
 
-    /**
-     * Hapus entri kartu stok milik satu opname. Ditolak bila lapisan buatannya sudah dikonsumsi (R8).
-     *
-     * @throws \RuntimeException
-     */
     public function reverseOpname(MedicineStockOpname $opname): array
     {
         $rows = MedicineStock::query()->where('medicine_stock_opname_id', $opname->id);
@@ -390,13 +323,6 @@ class StockMovementService
         return $this->replayAll($affected);
     }
 
-    /**
-     * Pastikan tiap item masih tertutup stok tersedia.
-     *
-     * @param  iterable<array{medicine_id: int|string, qty: int|float|string}>  $items
-     *
-     * @throws \Exception bila ada satu item pun yang melebihi stok.
-     */
     public function assertAvailable(iterable $items): void
     {
         foreach ($items as $item) {
@@ -411,7 +337,6 @@ class StockMovementService
         }
     }
 
-    /** Hitung ulang kolom stock_status untuk obat yang terdampak. */
     public function refreshStockStatus(array $medicineIds): void
     {
         foreach (array_unique($medicineIds) as $medicineId) {
@@ -419,16 +344,6 @@ class StockMovementService
         }
     }
 
-    /**
-     * Hitung ulang hpp_avg (dan hpp baris keluar) seluruh ledger satu obat dari awal,
-     * urut tanggal lalu id (rencana §4.3).
-     *
-     *   HPP_baru = (Saldo_lama × HPP_lama + Qty_masuk × Harga_masuk) / (Saldo_lama + Qty_masuk)
-     *
-     * Saldo = stok fisik (Q2). Saldo ≤ 0 saat ada penerimaan → HPP = harga penerimaan itu.
-     * Baris C dan baris D dari opname tidak mengubah HPP; mereka menyalinnya.
-     * Hasil dibulatkan ke atas ke rupiah bulat (K14).
-     */
     public function replayHpp(int $medicineId): void
     {
         DB::transaction(function () use ($medicineId) {
@@ -452,7 +367,6 @@ class StockMovementService
                         : (int) ceil(($saldo * $avg + $qty * $price) / ($saldo + $qty));
                     $newHpp = $row->hpp;
                 } else {
-                    // Opname (D/C) dan penjualan: menyalin HPP saat itu, tidak mengubahnya.
                     $newHpp = $avg ?? $row->hpp;
                 }
 
@@ -472,7 +386,6 @@ class StockMovementService
         });
     }
 
-    /** @return array<int,int> */
     private function replayAll(array $medicineIds): array
     {
         $ids = array_values(array_unique(array_map('intval', $medicineIds)));

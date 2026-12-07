@@ -10,10 +10,6 @@ use Filament\Actions\Imports\Importer;
 use Filament\Actions\Imports\Models\Import;
 use Illuminate\Validation\ValidationException;
 
-/**
- * Import master obat. Obat dikenali dari nama (dedup), kode dibuat otomatis.
- * Tidak ada kolom harga: harga hidup di penerimaan (RO), bukan di master.
- */
 class MedicineImporter extends Importer
 {
     protected static ?string $model = Medicine::class;
@@ -64,8 +60,6 @@ class MedicineImporter extends Importer
                 ->example('20')
                 ->numeric()
                 ->rules(['nullable', 'integer', 'min:1']),
-            // Tanpa kolom status: obat baru selalu aktif, mengikuti bawaan kolomnya di database.
-            // Menonaktifkan obat dilakukan dari form Obat, bukan lewat berkas import.
         ];
     }
 
@@ -76,7 +70,6 @@ class MedicineImporter extends Importer
         $unitName = trim((string) ($this->data['unit_name'] ?? ''));
         $packUnitName = trim((string) ($this->data['pack_unit_name'] ?? ''));
 
-        // Golongan lama di berkas apotek: "Obat Bebas Terbatas" dilebur ke Obat Bebas.
         if (strtolower($categoryName) === 'obat bebas terbatas') {
             $categoryName = 'Obat Bebas';
         }
@@ -101,7 +94,6 @@ class MedicineImporter extends Importer
             ]);
         }
 
-        // Dedup berdasarkan nama satu obat fisik hanya boleh punya satu baris.
         $medicine = Medicine::firstOrNew(['name' => $name]);
 
         $medicine->name = $name;
@@ -116,15 +108,8 @@ class MedicineImporter extends Importer
         return $medicine;
     }
 
-    /**
-     * Dipanggil setelah validasi, sebelum fillRecord(). Kolom yang sudah diterjemahkan
-     * ke relasi di resolveRecord() dibuang di sini bukan di resolveRecord(), karena
-     * Filament menjalankan resolveRecord() sebelum validasi dan `required` akan
-     * menganggap kolomnya kosong.
-     */
     protected function beforeFill(): void
     {
-        // min_stock kosong → biarkan model mengisi bawaan per satuan saat creating.
         if (blank($this->data['min_stock'] ?? null)) {
             unset($this->data['min_stock']);
         }

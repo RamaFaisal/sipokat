@@ -9,11 +9,6 @@ use Database\Seeders\FakturNpmSeeder;
 use Database\Seeders\MasterDataSeeder;
 use Illuminate\Support\Carbon;
 
-/**
- * 14 faktur PT. Nisa Permata Mulia (Mei 2024) sebagai RO bergeser ke bulan berjalan.
- * Master obat dibuat minimal: kemasan beli = kemasan di faktur, isi 1 (isi sebenarnya diuji
- * di lingkungan nyata lewat master-data-obat.xlsx).
- */
 beforeEach(function () {
     User::factory()->create();
     $this->seed(MasterDataSeeder::class);
@@ -60,7 +55,6 @@ it('menulis 14 faktur dengan total sama seperti cetakan, tanggal & ED digeser, d
         }
     }
 
-    // Semua lapisan lewat service: satu baris D per baris faktur, ED terisi.
     expect(\App\Models\MedicineStock::layers()->count())->toBe(collect(FakturNpmSeeder::INVOICES)->sum(fn ($f) => count($f[3])))
         ->and(\App\Models\MedicineStock::layers()->whereNull('expired_date')->count())->toBe(0);
 

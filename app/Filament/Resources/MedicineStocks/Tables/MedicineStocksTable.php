@@ -22,8 +22,6 @@ class MedicineStocksTable
     {
         return $table
             ->deferFilters(false)
-            // ED terdekat diambil lewat subquery, bukan panggilan service per baris: satu query
-            // untuk seluruh halaman, dan kolomnya bisa diurutkan di SQL.
             ->query(Medicine::query()->addSelect([
                 'ed_terdekat' => MedicineStock::query()
                     ->selectRaw('min(expired_date)')
@@ -32,8 +30,6 @@ class MedicineStocksTable
                     ->whereNotNull('expired_date')
                     ->withRemainingStock(),
             ]))
-            // Stok awal dan stok akhir periode juga lewat subquery. Sebelumnya tiap baris
-            // memanggil StockCardService dua kali, jadi satu halaman 25 baris = 50 query.
             ->modifyQueryUsing(function (Builder $query, $livewire): Builder {
                 [$awalPeriode, $akhirPeriode] = self::periode($livewire);
 
@@ -63,9 +59,6 @@ class MedicineStocksTable
                     ->numeric()
                     ->default(0)
                     ->alignEnd(),
-                // ED **terdekat** yang masih bersisa, berbeda dari C3 SAW yang memakai batch
-                // terjauh (CLAUDE.md §6). Yang ini menjawab "batch mana yang harus dihabiskan
-                // duluan", bukan "sampai kapan stok ini bertahan".
                 TextColumn::make('ed_terdekat')
                     ->label('Expired Date terdekat')
                     ->sortable()
@@ -118,8 +111,6 @@ class MedicineStocksTable
                     ])
                     ->columns(3)
                     ->columnSpanFull()
-                    // Sengaja tidak menyaring baris: pilihan bulan hanya menentukan periode yang
-                    // dipakai kolom Stok Awal dan Stok Akhir, dibaca di modifyQueryUsing().
                     ->query(fn (Builder $query): Builder => $query),
             ], FiltersLayout::AboveContent)
             ->recordActions([
@@ -128,14 +119,9 @@ class MedicineStocksTable
                     ->label('Lihat Kartu Stok'),
             ])
             ->toolbarActions([
-                //
             ]);
     }
 
-    /** Periode yang sedang dipilih pada filter; bawaannya bulan berjalan.
-     *
-     * @return array{0: Carbon, 1: Carbon}
-     */
     private static function periode($livewire): array
     {
         $filter = $livewire->tableFilters['period'] ?? [];
@@ -147,7 +133,6 @@ class MedicineStocksTable
         return [$awal, $awal->copy()->endOfMonth()];
     }
 
-    /** Saldo kartu stok (Σ D dikurangi Σ C) sampai tanggal tertentu, sebagai subquery. */
     private static function saldoSampai(Carbon $sampai): \Illuminate\Database\Query\Builder
     {
         return MedicineStock::query()
@@ -157,7 +142,6 @@ class MedicineStocksTable
             ->toBase();
     }
 
-    /** Sisa hari menuju ED; negatif berarti sudah kedaluwarsa. */
     private static function sisaHari($state): ?int
     {
         if (blank($state)) {

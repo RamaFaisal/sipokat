@@ -9,13 +9,6 @@ use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
 
-/**
- * Tiga tabel master dibuka dengan data terbaru di atas (permintaan peneliti 2026-09-30).
- *
- * Sebelumnya tidak ada `defaultSort` sama sekali, sehingga urutannya mengikuti urutan baris di
- * database, yaitu yang paling lama dimasukkan justru paling atas. Pada master riil 127 obat, obat
- * yang baru ditambahkan tenggelam di halaman terakhir.
- */
 beforeEach(function () {
     seedMasterFixtures();
     Gate::before(fn () => true);

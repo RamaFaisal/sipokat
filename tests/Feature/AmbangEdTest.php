@@ -9,13 +9,6 @@ use App\Support\AmbangEd;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
 
-/**
- * Ambang kedaluwarsa terpusat (K6) dan kolom ED terdekat di kartu stok (butir 3).
- *
- * Query widget dashboard diuji lewat Livewire, bukan lewat render halaman: widget tabel Filament
- * dimuat tertunda, sehingga membuka `/admin` tidak pernah menjalankan query-nya. Itu sebabnya
- * pemakaian `FIELD()` yang khusus MySQL bisa bertahan lama tanpa ketahuan.
- */
 beforeEach(function () {
     seedMasterFixtures();
     Gate::before(fn () => true);
@@ -46,7 +39,6 @@ it('menandai baris hanya selama masih dipantau', function () {
 
 it('menghitung ED terdekat dari lapisan yang masih bersisa, bukan yang sudah habis', function () {
     $obat = makeMedicine(['name' => 'OBAT ED TERDEKAT']);
-    // Batch dekat dijual habis, batch jauh masih bersisa.
     receiveInto($obat, 5, today()->addDays(20)->toDateString(), 'B-DEKAT');
     receiveInto($obat, 10, today()->addDays(400)->toDateString(), 'B-JAUH');
     sellFrom($obat, 5);
@@ -84,8 +76,6 @@ it('menjalankan query widget kedaluwarsa dan mewarnai barisnya', function () {
 });
 
 it('menampilkan batch di luar ambang tetapi tanpa warna peringatan', function () {
-    // Ambang menentukan warna dan notifikasi, bukan keanggotaan widget: widget selalu menjawab
-    // "batch mana yang paling dulu kedaluwarsa", meski semuanya masih jauh.
     $obat = makeMedicine(['name' => 'OBAT MASIH LAMA']);
     receiveInto($obat, 10, today()->addDays(AmbangEd::PANTAU + 30)->toDateString(), 'B-LAMA');
 
@@ -99,7 +89,6 @@ it('menampilkan batch di luar ambang tetapi tanpa warna peringatan', function ()
 it('menghitung stok awal dan stok akhir periode lewat subquery, bukan panggilan per baris', function () {
     $obat = makeMedicine(['name' => 'OBAT PERIODE KARTU']);
 
-    // Penerimaan bulan lalu menjadi stok awal; mutasi bulan ini masuk kolom periode berjalan.
     $ro = receiveInto($obat, 40);
     $ro->update(['receive_date' => today()->subMonth()->toDateString()]);
     App\Models\MedicineStock::where('receive_order_id', $ro->id)->update(['date' => today()->subMonth()->toDateString()]);
@@ -122,5 +111,5 @@ it('menghitung stok awal dan stok akhir periode lewat subquery, bukan panggilan 
         ->find($obat->id);
 
     expect((int) $baris->init_stock)->toBe(40)
-        ->and((int) $baris->current_stock)->toBe(35); // 40 + 10 - 15
+        ->and((int) $baris->current_stock)->toBe(35);
 });

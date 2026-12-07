@@ -11,24 +11,8 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\HtmlString;
 
-/**
- * Tombol import master data yang menerima Excel maupun CSV.
- *
- * Menggantikan `ImportAction` bawaan Filament yang hanya bisa membaca CSV. Yang hilang dibanding
- * aksi bawaan: modal pemetaan kolom, antrean, dan unduhan baris gagal. Gantinya kolom ditebak
- * otomatis dari judulnya, dan bila kolom wajib tidak ketemu, pesannya menyebut kolom mana sekaligus
- * mengarahkan ke template.
- *
- * Unduhan template berada di dalam modalnya, bukan tombol tersendiri di header, mengikuti cara
- * Filament menaruh tombol contoh CSV pada `ImportAction`: tempat orang mencarinya adalah saat
- * modalnya sudah terbuka dan ternyata belum punya berkasnya.
- */
 class ImporSpreadsheet
 {
-    /**
-     * @param  class-string<\Filament\Actions\Imports\Importer>  $importerClass
-     * @param  string  $entitas  dipakai untuk label tombol, misal "Obat"
-     */
     public static function aksi(string $importerClass, string $entitas, string $namaBerkas): Action
     {
         return Action::make('impor')
@@ -58,8 +42,6 @@ class ImporSpreadsheet
                 $berkas = $data['berkas'];
                 $asli = $berkas->getClientOriginalName();
 
-                // Disalin dulu dengan ekstensi aslinya: berkas sementara Livewire tidak selalu
-                // menyimpannya, sedangkan PhpSpreadsheet memilih pembaca dari ekstensi itu.
                 $ekstensi = strtolower(pathinfo($asli, PATHINFO_EXTENSION)) ?: 'xlsx';
                 $sementara = tempnam(sys_get_temp_dir(), 'impor').'.'.$ekstensi;
                 copy($berkas->getRealPath(), $sementara);

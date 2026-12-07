@@ -3,11 +3,6 @@
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 
-/**
- * Smoke test: halaman panel yang tersentuh revisi bisa dirender tanpa error
- * (kolom yang dihapus tidak lagi dirujuk form/table). Bukan uji perilaku
- * maupun otorisasi policy Shield dilewati.
- */
 beforeEach(function () {
     seedMasterFixtures();
     Gate::before(fn () => true);
@@ -73,6 +68,5 @@ it('merender halaman SPK: kriteria dan hitung prioritas', function () {
     receiveInto($m, 10);
 
     $this->get('/admin/saw-criterias')->assertOk();
-    // Peringkat dihitung saat halaman dibuka tidak ada snapshot yang perlu dibuat dulu.
     $this->get('/admin/saw-calculation')->assertOk();
 });

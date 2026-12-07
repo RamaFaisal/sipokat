@@ -17,23 +17,12 @@ use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 
-/**
- * Importer data riil apotek dari template RealDataTemplate (rencana-revisi-2026-09 D5, C1–C3).
- *
- * Urutan muat menjaga urutan waktu (C1): saldo awal ditulis sebagai RO "SALDO AWAL" bertanggal
- * awal periode (C2, supaya obat langsung punya HPP), lalu faktur dalam periode, lalu penjualan.
- * Semua lewat StockMovementService lapisan batch, HPP, FEFO sama dengan jalur UI.
- * Obat didedup berdasarkan nama ternormalisasi (M6). Seluruh muatan satu transaksi:
- * satu baris salah → tidak ada yang tersimpan; daftar masalah dikembalikan.
- */
 class RealDataImporter
 {
     public const OPENING_SUPPLIER_CODE = 'SALDO-AWAL';
 
-    /** @var array<int, string> */
     protected array $errors = [];
 
-    /** @var array<string, int> */
     protected array $summary = [];
 
     public function __construct(
@@ -41,9 +30,6 @@ class RealDataImporter
         private StockCardService $stockCard,
     ) {}
 
-    /**
-     * @return array{errors: array<int,string>, summary: array<string,int>}
-     */
     public function import(string $path, Carbon $periodStart, bool $dryRun = false): array
     {
         $this->errors = [];
@@ -75,19 +61,11 @@ class RealDataImporter
         return $this->result();
     }
 
-    /** @return array{errors: array<int,string>, summary: array<string,int>} */
     protected function result(): array
     {
         return ['errors' => $this->errors, 'summary' => $this->summary];
     }
 
-    // ---------------------------------------------------------------------
-    // Pembacaan
-    // ---------------------------------------------------------------------
-
-    /**
-     * @return array<string, array<int, array<string, mixed>>> sheet => baris (keyed by header, baris petunjuk & contoh dilewati)
-     */
     protected function readSheets(string $path): array
     {
         if (! is_file($path)) {
@@ -118,7 +96,6 @@ class RealDataImporter
             $data = [];
             foreach (array_slice($rows, 1) as $i => $row) {
                 $excelRow = $i + 2;
-                // Baris 2 = petunjuk (teks di semua kolom); baris kosong dilewati.
                 if ($excelRow === 2 || count(array_filter($row, fn ($v) => $v !== null && $v !== '')) === 0) {
                     continue;
                 }
@@ -135,18 +112,6 @@ class RealDataImporter
         return $result;
     }
 
-    // ---------------------------------------------------------------------
-    // Obat
-    // ---------------------------------------------------------------------
-
-    /**
-     * Muat hanya sheet Obat dari baris siap pakai (bukan berkas Excel) dipakai
-     * `MedicineDataSeeder` supaya master data riil bisa di-commit sebagai seeder,
-     * tidak bergantung pada berkas lokal di storage/app/import (digitignore).
-     *
-     * @param  array<int, array<string, mixed>>  $rows  kolom sesuai RealDataTemplate::SHEETS['Obat']
-     * @return array{errors: array<int,string>, summary: array<string,int>, medicines: array<string,int>}
-     */
     public function importMedicinesOnly(array $rows): array
     {
         $this->errors = [];
@@ -157,17 +122,14 @@ class RealDataImporter
         return ['errors' => $this->errors, 'summary' => $this->summary, 'medicines' => $medicines];
     }
 
-    /** @return array<string, int> nama ternormalisasi => id */
     protected function importMedicines(array $rows): array
     {
-        // Satuan dikenali lewat nama maupun alias (faktur PBF menulis FLS/KLG/AMP/TUBE).
         $units = [];
         foreach (Unit::all() as $u) {
             $units[strtolower($u->name)] = $u;
             $units[strtolower($u->alias)] = $u;
         }
         $categories = MedicineCategories::all()->keyBy(fn ($c) => strtolower($c->name));
-        // Golongan lama di berkas apotek: "Obat Bebas Terbatas" dilebur ke Obat Bebas.
         if (isset($categories['obat bebas'])) {
             $categories['obat bebas terbatas'] = $categories['obat bebas'];
         }
@@ -190,7 +152,6 @@ class RealDataImporter
             }
             $packSize = max(1, (int) $row['isi_kemasan']);
 
-            // min_stock boleh ditulis "200 Tablet"; satuannya (bila ada) harus = satuan jual.
             $minStock = (int) $row['min_stock'];
             if (preg_match('/^\s*(\d+)\s*([A-Za-z]+)\s*$/', (string) $row['min_stock'], $m)) {
                 $minStock = (int) $m[1];
@@ -235,10 +196,6 @@ class RealDataImporter
 
         return $map[$key];
     }
-
-    // ---------------------------------------------------------------------
-    // Saldo awal → RO "SALDO AWAL"
-    // ---------------------------------------------------------------------
 
     protected function importOpeningBalance(array $rows, array $map, Carbon $periodStart): void
     {
@@ -297,10 +254,6 @@ class RealDataImporter
         }
     }
 
-    // ---------------------------------------------------------------------
-    // Faktur → RO per (PBF, nomor faktur)
-    // ---------------------------------------------------------------------
-
     protected function importInvoices(array $rows, array $map): void
     {
         $groups = [];
@@ -321,7 +274,6 @@ class RealDataImporter
                 continue;
             }
 
-            // Kode PBF dibuat model dari inisial nama (Supplier::nextCode).
             $supplier = Supplier::firstOrCreate(['name' => $pbfName], ['status' => 'active']);
 
             if (ReceiveOrder::where('supplier_id', $supplier->id)->where('invoice_number', $invoice)->exists()) {
@@ -387,10 +339,6 @@ class RealDataImporter
         }
     }
 
-    // ---------------------------------------------------------------------
-    // Penjualan → satu order per tanggal per ≤ 5 baris
-    // ---------------------------------------------------------------------
-
     protected function importSales(array $rows, array $map): void
     {
         $byDate = [];
@@ -449,17 +397,11 @@ class RealDataImporter
         }
     }
 
-    /** Beda dari OrderForm: memakai tanggal penjualan yang diimpor, bukan hari ini. */
     protected function nextImportedOrderCode(string $date): string
     {
         return DocumentNumber::next(Order::CODE_PREFIX, 'orders', 'order_code', $date);
     }
 
-    // ---------------------------------------------------------------------
-    // Parser
-    // ---------------------------------------------------------------------
-
-    /** MM-YYYY (atau tanggal Excel) → Carbon tanggal 1 bulan itu (R3). */
     protected function parseMonth($value, string $sheet, int $row): ?Carbon
     {
         if (is_numeric($value) && (float) $value > 1000) {
@@ -476,7 +418,6 @@ class RealDataImporter
         return null;
     }
 
-    /** DD-MM-YYYY (atau tanggal Excel) → Carbon. */
     protected function parseDate($value, string $sheet, int $row): ?Carbon
     {
         if (is_numeric($value) && (float) $value > 1000) {

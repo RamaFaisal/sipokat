@@ -11,45 +11,16 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
-/**
- * SPK SAW (rencana-revisi-2026-09 Bagian 7).
- *
- * Alternatif = obat aktif yang punya minimal satu baris kartu stok (K0).
- * Nilai mentah: C1 = stok tersedia ÷ min_stock (K1), C2 = permintaan/30 hari (K2),
- * C3 = sisa hari ke ED batch terjauh yang bersisa, 0 bila stok tersedia 0 (K3),
- * C4 = HPP rata-rata bergerak (K4). Konversi skala 1–5 inklusif, normalisasi min/X
- * (cost) & X/max (benefit) dengan skor 0 dikecualikan dari Min (K15), Vi = Σ Wj·Rij,
- * peringkat padat + tie-breaker rasio C1 → permintaan → ED (K9).
- *
- * Sejak 2026-09-27 hasil perhitungan **tidak disimpan**: halaman dan widget memanggil
- * calculateCached() sehingga angka yang tampil selalu mencerminkan kondisi saat itu juga.
- * Cache hanya memakai ulang hasil selama masukannya belum berubah, bukan menyimpan riwayat.
- * Riwayat snapshot dihapus bukti angka untuk naskah dibekukan sebagai berkas terpisah.
- */
 class SawCalculationService
 {
     public const CRITERIA_CODES = ['C1', 'C2', 'C3', 'C4'];
 
-    /** Jaring pengaman bila cap kondisi meleset; invalidasi sebenarnya lewat stateStamp(). */
     private const CACHE_TTL_SECONDS = 300;
 
     public function __construct(
         private StockCardService $stockCard,
     ) {}
 
-    /**
-     * Versi calculate() untuk halaman dan widget: hasil dipakai ulang selama dasar
-     * hitungannya belum berubah.
-     *
-     * Perlu karena calculate() memakai 4 + 5N query (127 obat = sekitar 639), sedangkan
-     * halaman SAW menghitung ulang tiap render Livewire (ganti periode, sort, centang baris)
-     * dan widget dashboard ikut memanggilnya tiap dashboard dibuka.
-     *
-     * Kunci memuat periode + cap kondisi kartu stok, master obat, dan kriteria, jadi begitu
-     * ada penerimaan, penjualan, opname, perubahan batas minimum, atau perubahan bobot,
-     * kuncinya berubah dan perhitungan diulang. Angka yang tampil tetap kondisi terkini
-     * (keputusan 2026-09-27); yang dihindari hanya menghitung ulang hal yang sama persis.
-     */
     public function calculateCached(Carbon $periodStart, Carbon $periodEnd): array
     {
         $key = 'saw:ranking:'.md5(implode('|', [
@@ -65,17 +36,6 @@ class SawCalculationService
         );
     }
 
-    /**
-     * Cap kondisi seluruh masukan SAW dalam tiga query murah.
-     *
-     * `updated_at` saja tidak cukup: kolomnya berpresisi detik, sedangkan penyuntingan lalu
-     * render ulang Livewire terjadi dalam detik yang sama (ubah bobot → tabel langsung
-     * digambar ulang). Karena itu dua tabel kecil disidik isinya, dan kartu stok yang bisa
-     * ribuan baris diwakili agregat kolom yang benar-benar dipakai SAW: jumlah baris
-     * menangkap penghapusan (baris ledger dihapus sungguhan, B5), id terakhir menangkap
-     * penambahan, sum(qty)/sum(hpp_avg)/max(expired_date) menangkap penyuntingan di tempat
-     * (mis. syncReceipt mengubah harga lalu replayHpp menulis ulang hpp_avg).
-     */
     private function stateStamp(): string
     {
         $ledger = DB::table('medicine_stocks')->selectRaw(
@@ -95,22 +55,6 @@ class SawCalculationService
         ]);
     }
 
-    /**
-     * Hitung peringkat SAW atas kondisi saat ini. **Tidak menyimpan apa pun** hasilnya
-     * dipakai langsung oleh halaman & widget, sehingga angka yang dilihat selalu mutakhir
-     * tanpa perlu snapshot (keputusan peneliti 2026-09-27).
-     *
-     * @return array{
-     * period_start: Carbon,
-     * period_end: Carbon,
-     * calculated_at: Carbon,
-     * criteria: array<int, array<string, mixed>>,
-     * column_stats: array<string, array{min: int, max: int}>,
-     * total_alternatives: int,
-     * excluded_count: int,
-     * rows: array<int, array<string, mixed>>,
-     * }
-     */
     public function calculate(Carbon $periodStart, Carbon $periodEnd): array
     {
         $periodStart = $periodStart->copy()->startOfDay();
@@ -138,11 +82,9 @@ class SawCalculationService
         $rows = [];
         foreach ($ranked as $entry) {
             $mid = $entry['medicine_id'];
-            /** @var Medicine|null $medicine */
             $medicine = $byId->get($mid);
 
             $rows[] = [
-                // Filament mewajibkan kunci unik per baris untuk tabel berbasis array (ArrayRecord).
                 '__key' => (string) $mid,
                 'medicine_id' => $mid,
                 'code' => $medicine?->code,
@@ -181,12 +123,6 @@ class SawCalculationService
         ];
     }
 
-    /**
-     * Min/Max skor per kriteria dari seluruh alternatif (K10) acuan normalisasi yang
-     * ditampilkan di rincian perhitungan. Skor 0 dikecualikan dari Min (K15).
-     *
-     * @return array<string, array{min: int, max: int}>
-     */
     protected function columnStats(array $matrix, Collection $criteria): array
     {
         $stats = [];
@@ -204,12 +140,6 @@ class SawCalculationService
         return $stats;
     }
 
-    /**
-     * Empat kriteria aktif dengan Σ bobot tepat 1,000 (K7) dijaga di sini, bukan hanya di UI,
-     * supaya jalur terjadwal tidak bisa menghasilkan Vi di luar 0–1.
-     *
-     * @return Collection<string, SawCriteria>
-     */
     public function activeCriteria(): Collection
     {
         $criteria = SawCriteria::where('is_active', true)->orderBy('sort_order')->get()->keyBy('code');
@@ -227,11 +157,6 @@ class SawCalculationService
         return $criteria;
     }
 
-    /**
-     * K0: obat aktif yang punya ≥ 1 baris kartu stok. Yang tidak punya dikecualikan dan dihitung.
-     *
-     * @return array{0: Collection<int, Medicine>, 1: int}
-     */
     public function alternatives(): array
     {
         $withLedger = MedicineStock::query()->distinct()->pluck('medicine_id')->all();
@@ -242,9 +167,6 @@ class SawCalculationService
         return [$medicines, $active->count() - $medicines->count()];
     }
 
-    /**
-     * @return array{raw: int|float|null, meta: array<string, mixed>}
-     */
     public function getRawValue(Medicine $medicine, string $code, Carbon $periodStart, Carbon $periodEnd): array
     {
         return match ($code) {
@@ -256,7 +178,6 @@ class SawCalculationService
         };
     }
 
-    /** K1: stok tersedia ÷ min_stock, dua desimal. min_stock dijamin > 0 (M9). */
     private function stockRatio(Medicine $medicine): array
     {
         $stock = $this->stockCard->availableStock($medicine->id);
@@ -268,16 +189,10 @@ class SawCalculationService
         ];
     }
 
-    /**
-     * K2: Σ qty penjualan dalam periode ÷ jumlah hari × 30. Hari = selisih tanggal (00:00) + 1,
-     * bilangan bulat menutup T5 (jalur terjadwal dulu menghitung 31,99 hari).
-     */
     public function getMonthlyDemand(Medicine $medicine, Carbon $start, Carbon $end): int
     {
         $totalQty = (int) OrderItem::where('medicine_id', $medicine->id)
             ->whereHas('order', function ($q) use ($start, $end) {
-                // Order yang dibatalkan = soft delete; whereHas sudah mengecualikannya.
-                // whereDate (bukan whereBetween string) supaya kolom date yang tersimpan dengan jam tetap cocok.
                 $q->whereDate('order_date', '>=', $start->toDateString())
                     ->whereDate('order_date', '<=', $end->toDateString());
             })
@@ -318,7 +233,6 @@ class SawCalculationService
         return $matrix;
     }
 
-    /** K15: min/X untuk cost, X/max untuk benefit; skor 0 dikecualikan dari Min dan dinormalisasi 0. */
     public function normalize(array $matrix, Collection $criteria): array
     {
         $normalized = [];
@@ -344,8 +258,6 @@ class SawCalculationService
                     continue;
                 }
 
-                // Presisi penuh di sini; pembulatan 6 desimal hanya saat disimpan/ditampilkan,
-                // supaya Vi = Σ Wj·Rij tidak menyimpang karena pembulatan bertingkat.
                 $normalized[$medicineId][$code] = $isCost
                 ? $min / $score
                 : ($max > 0 ? $score / $max : 0);
@@ -370,12 +282,6 @@ class SawCalculationService
         return $preferences;
     }
 
-    /**
-     * K9: peringkat padat Vi sama (6 desimal) → tingkat sama, tingkat berikutnya +1.
-     * Urutan tampil di dalam tingkat: rasio C1 terkecil → permintaan terbesar → ED terdekat → id.
-     *
-     * @return array<int, array{medicine_id: int, value: float, rank: int, sort_order: int}>
-     */
     public function rank(array $preferences, array $matrix): array
     {
         $entries = [];

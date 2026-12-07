@@ -30,14 +30,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Fluent;
 
-/**
- * Halaman ranking SAW (rencana-revisi-2026-09 Bagian 7): periode "sampai" dikunci hari ini (K2),
- * kolom "Tingkat" = peringkat padat (K9), penanda "sudah dipesan" (P10), dan bulk "Buat PO" (P9)
- * jembatan dari rekomendasi ke tindakan; apoteker yang mencentang, sistem tidak memutuskan.
- *
- * Sejak 2026-09-27 perhitungan dilakukan **saat halaman dibuka**, tidak lagi membaca snapshot
- * angka yang tampil selalu mencerminkan stok dan penjualan terkini.
- */
 class SawCalculation extends Page implements HasSchemas, HasTable
 {
     use HasPageShield;
@@ -58,7 +50,6 @@ class SawCalculation extends Page implements HasSchemas, HasTable
 
     public ?array $data = [];
 
-    /** Hasil perhitungan untuk render ini; dihitung sekali lalu dipakai ulang dalam satu permintaan. */
     protected ?array $result = null;
 
     public function mount(): void
@@ -69,10 +60,6 @@ class SawCalculation extends Page implements HasSchemas, HasTable
         ];
     }
 
-    /**
-     * Hitung SAW atas kondisi saat ini. Kegagalan (mis. Σ bobot ≠ 1) tidak boleh
-     * menjatuhkan halaman tabel ditampilkan kosong dengan peringatan.
-     */
     protected function result(): array
     {
         if ($this->result !== null) {
@@ -100,7 +87,6 @@ class SawCalculation extends Page implements HasSchemas, HasTable
         }
     }
 
-    /** Ringkasan untuk ditampilkan di view halaman. */
     public function summary(): array
     {
         $result = $this->result();
@@ -145,9 +131,6 @@ class SawCalculation extends Page implements HasSchemas, HasTable
         $ordered = $this->orderedMedicineIds();
 
         return $table
-            // Filament menyuntikkan search/sort lewat nama parameter closure (bukan properti tabel
-            // yang sudah dievaluasi), jadi keduanya harus disaring/disortir di sini; tabelnya sendiri
-            // dicache oleh Livewire begitu dirender pertama kali.
             ->records(function (?string $search, ?string $sortColumn, ?string $sortDirection) use ($result): Collection {
                 $rows = collect($result['rows']);
 
@@ -157,7 +140,6 @@ class SawCalculation extends Page implements HasSchemas, HasTable
                         || str_contains(mb_strtolower((string) $row['name']), $needle));
                 }
 
-                // Tanpa kolom yang diklik: pakai urutan bawaan (tingkat padat) dari hasil SAW.
                 if (filled($sortColumn) && $rows->isNotEmpty() && array_key_exists($sortColumn, $rows->first())) {
                     $rows = $sortDirection === 'desc'
                         ? $rows->sortByDesc($sortColumn)
@@ -239,7 +221,6 @@ class SawCalculation extends Page implements HasSchemas, HasTable
                     ->label('Buat PO dari yang dicentang')
                     ->icon(Heroicon::OutlinedShoppingCart)
                     ->color('primary')
-                // Pemilik/Manajer hanya memantau ranking (Tabel 3.2), yang memesan Petugas.
                     ->visible(fn (): bool => auth()->user()?->can('create', PurchaseOrder::class) ?? false)
                     ->modalHeading('Buat PO')
                     ->modalDescription('Setelah ketersediaan dikonfirmasi ke sales PBF. Jumlah bawaan = mengisi sampai batas minimum; ubah di halaman PO bila perlu.')
@@ -275,7 +256,6 @@ class SawCalculation extends Page implements HasSchemas, HasTable
             ->defaultPaginationPageOption(25);
     }
 
-    /** P9: PO dari ranking baris dalam kemasan bawaan obat, jumlah ⌈min_stock ÷ isi⌉ (P5), harga perkiraan (P6). */
     protected function createPurchaseOrder(array $medicineIds, int $supplierId, Carbon $poDate): PurchaseOrder
     {
         abort_unless(auth()->user()?->can('create', PurchaseOrder::class) ?? false, 403);
@@ -308,7 +288,6 @@ class SawCalculation extends Page implements HasSchemas, HasTable
         });
     }
 
-    /** P10: obat yang ada di PO terbuka (belum lengkap, belum ditutup). */
     protected function orderedMedicineIds(): array
     {
         return PurchaseOrderItem::query()
@@ -330,7 +309,6 @@ class SawCalculation extends Page implements HasSchemas, HasTable
         ];
     }
 
-    /** Muat ulang perhitungan dengan periode yang sedang dipilih. */
     public function recalculate(): void
     {
         $this->form->getState();

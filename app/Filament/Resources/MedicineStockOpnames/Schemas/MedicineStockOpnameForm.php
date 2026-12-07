@@ -23,12 +23,6 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Support\HtmlString;
 
-/**
- * Stok opname per lapisan, berbasis hitung fisik (rencana-revisi-2026-09 §5.3, Q3):
- * memilih obat menampilkan semua batch-nya dengan sisa sistem; petugas mengisi jumlah fisik
- * per batch, selisihnya menjadi baris kartu stok pada batch itu. Batch yang belum tercatat
- * ditambahkan dengan batch + ED (hanya untuk obat yang sudah punya HPP, §7.3).
- */
 class MedicineStockOpnameForm
 {
     public static function configure(Schema $schema): Schema
@@ -173,14 +167,11 @@ class MedicineStockOpnameForm
             ]);
     }
 
-    /** OPM{YYYYMMDD}{XXXX}, satu format dengan PO, RO, dan penjualan (K13). */
     public static function nextNumber(): string
     {
         return DocumentNumber::next(MedicineStockOpname::CODE_PREFIX, 'medicine_stock_opnames', 'opname_number');
     }
 
-    /** Baris lapisan untuk satu obat: semua batch (termasuk kedaluwarsa) dengan sisa sistem > 0. */
-    /** Keterangan per batch: alasan selisih, ikut ke item opname dan deskripsi kartu stok. */
     public static function noteInput(): TextInput
     {
         return TextInput::make('note')

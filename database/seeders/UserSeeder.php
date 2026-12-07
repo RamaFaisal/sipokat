@@ -5,22 +5,41 @@ namespace Database\Seeders;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 
-/**
- * Satu akun contoh per peran Tabel 3.2, dipakai untuk pengujian blackbox (B3) dan demo
- * sidang: login bergantian untuk memperlihatkan menu yang berbeda tiap peran. Matriks
- * izinnya ada di RoleSeeder yang harus sudah jalan lebih dulu (lihat DatabaseSeeder).
- */
 class UserSeeder extends Seeder
 {
     private const ACCOUNTS = [
-        ['Admin', 'adminsipokat@gmail.com', RoleSeeder::ADMIN],
-        ['Petugas Apotek', 'staffsipokat@gmail.com', RoleSeeder::PETUGAS],
-        ['Pemilik Apotek', 'manajersipokat@gmail.com', RoleSeeder::PEMILIK],
+        ['Admin', 'admin@sipokat.com', RoleSeeder::ADMIN],
+        ['Siti Rahmawati', 'sitirahmawati@sipokat.com', RoleSeeder::PETUGAS],
+        ['Hendra Wijaya', 'hendrawijaya@sipokat.com', RoleSeeder::PEMILIK],
+    ];
+
+    private const DUMMY_ACCOUNTS = [
+        ['Dewi Lestari', 'dewilestari@sipokat.com', RoleSeeder::ADMIN],
+        ['Agus Prasetyo', 'agusprasetyo@sipokat.com', RoleSeeder::PETUGAS],
+        ['Rina Kurniawati', 'rinakurniawati@sipokat.com', RoleSeeder::PETUGAS],
+        ['Fajar Nugroho', 'fajarnugroho@sipokat.com', RoleSeeder::PETUGAS],
+        ['Yuni Astuti', 'yuniastuti@sipokat.com', RoleSeeder::PEMILIK],
+    ];
+
+    private const RENAMED_EMAILS = [
+        'adminsipokat@gmail.com' => 'admin@sipokat.com',
+        'staffsipokat@gmail.com' => 'sitirahmawati@sipokat.com',
+        'manajersipokat@gmail.com' => 'hendrawijaya@sipokat.com',
     ];
 
     public function run(): void
     {
-        foreach (self::ACCOUNTS as [$name, $email, $role]) {
+        foreach (self::RENAMED_EMAILS as $old => $new) {
+            if (! User::where('email', $new)->exists()) {
+                User::where('email', $old)->update(['email' => $new]);
+            }
+        }
+
+        $accounts = app()->environment('production')
+            ? self::ACCOUNTS
+            : array_merge(self::ACCOUNTS, self::DUMMY_ACCOUNTS);
+
+        foreach ($accounts as [$name, $email, $role]) {
             $user = User::firstOrCreate(
                 ['email' => $email],
                 [
@@ -30,14 +49,10 @@ class UserSeeder extends Seeder
                 ]
             );
 
-            // Nama tampilan disamakan dengan istilah Tabel 3.2 juga pada basis data lama
-            // ("Staff" → "Petugas Apotek"), tetapi kata sandi tidak pernah ditimpa.
             if ($user->name !== $name) {
                 $user->update(['name' => $name]);
             }
 
-            // syncRoles, bukan assignRole: basis data lama memakai super_admin/staff/manajer
-            // yang sudah diganti namanya oleh migrasi, dan peran ganda tidak dikehendaki.
             $user->syncRoles([$role]);
         }
     }

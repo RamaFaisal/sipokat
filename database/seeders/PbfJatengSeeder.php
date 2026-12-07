@@ -5,15 +5,8 @@ namespace Database\Seeders;
 use App\Models\Supplier;
 use Illuminate\Database\Seeder;
 
-/**
- * Delapan PBF di sekitar apotek (Semarang, Demak, Kudus): tujuh dari "Daftar Alamat PBF
- * Propinsi Jawa Tengah" (Dinkes) plus PT. Nisa Permata Mulia, PBF Demak yang fakturnya dipakai
- * FakturNpmSeeder. Kolom mengikuti daftar itu (nama, alamat, telp, fax);
- * kode dibuat model dari inisial nama. Idempoten kunci pada nama.
- */
 class PbfJatengSeeder extends Seeder
 {
-    /** PBF langganan apotek; satu sumber untuk FakturNpmSeeder supaya nama (kunci dedup) tidak beda. */
     public const NPM = ['name' => 'PT. Nisa Permata Mulia', 'address' => 'Jl. Demak–Jepara, Dukuh Genting, Desa Sedo, Kec. Demak, Kab. Demak', 'phone' => '085640778829', 'fax' => null];
 
     public const PBF = [

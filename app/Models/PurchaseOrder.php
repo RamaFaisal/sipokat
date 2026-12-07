@@ -8,14 +8,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-/**
- * PO = catatan internal pesanan ke satu PBF, dibuat setelah ketersediaan dikonfirmasi
- * lewat telepon/WA (rencana-revisi-2026-09 P1). Bukan dokumen ke PBF; tidak ada harga
- * final, pajak, atau pembayaran di sini semua itu ada di faktur → RO.
- *
- * status_receive_order diturunkan dari sisa (P7): pending → partial → received; closed
- * hanya lewat aksi "Tutup PO" (P8).
- */
 class PurchaseOrder extends Model
 {
     use SoftDeletes;
@@ -71,14 +63,6 @@ class PurchaseOrder extends Model
         return in_array($this->status_receive_order, [self::STATUS_PENDING, self::STATUS_PARTIAL], true);
     }
 
-    /**
-     * Σ baris (jumlah kemasan × harga per kemasan faktur/perkiraan) tampil saja, tidak disimpan (P3).
-     *
-     * Dihitung dari pack_qty × pack_price, bukan qty × price: qty/price dalam satuan jual
-     * membawa pembulatan 2 desimal yang bisa meleset dari nomor faktur asli saat isi kemasan
-     * tidak habis dibagi. Baris yang belum punya pack_price (dibuat lewat jalur selain form,
-     * mis. "Buat PO" dari ranking SAW) dihitung balik dari price sebagai fallback.
-     */
     public function estimatedTotal(): float
     {
         return (float) $this->items->sum(
@@ -88,9 +72,6 @@ class PurchaseOrder extends Model
         );
     }
 
-    /**
-     * Hitung ulang status penerimaan dari sisa tiap item (P7). PO yang sudah ditutup dibiarkan.
-     */
     public function refreshReceiveStatus(): void
     {
         if ($this->status_receive_order === self::STATUS_CLOSED) {
@@ -115,18 +96,11 @@ class PurchaseOrder extends Model
 
         $status = $allReceived ? self::STATUS_RECEIVED : ($anyReceived ? self::STATUS_PARTIAL : self::STATUS_PENDING);
 
-        // Tulis lewat query, bukan save(): instance ini bisa saja salinan lama (mis. relasi
-        // yang di-cache RO) sehingga pengecekan dirty Eloquent tidak bisa dipercaya.
         static::query()->whereKey($this->id)->update(['status_receive_order' => $status]);
         $this->setAttribute('status_receive_order', $status);
         $this->syncOriginalAttribute('status_receive_order');
     }
 
-    /**
-     * Jumlah diterima per obat (satuan jual) dari semua RO yang belum dihapus.
-     *
-     * @return array<int,int> medicine_id => qty
-     */
     public function receivedQtyByMedicine(): array
     {
         return ReceiveOrderItem::query()
@@ -138,11 +112,6 @@ class PurchaseOrder extends Model
             ->all();
     }
 
-    /**
-     * Sisa yang belum diterima per item (satuan jual).
-     *
-     * @return array<int,int> medicine_id => sisa
-     */
     public function remainingByMedicine(): array
     {
         $received = $this->receivedQtyByMedicine();

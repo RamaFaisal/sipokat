@@ -8,54 +8,23 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Actions\Action;
 use Filament\Support\Icons\Heroicon;
 
-/**
- * Bentuk seragam halaman Laporan: filter periode, tiga aksi header yang sama, ringkasan, lalu tabel.
- *
- * Dua laporan pertama (Rekap dan Fast/Slow Moving) sudah memakai bentuk ini dan masing-masing
- * menulis sendiri aksi header beserta ekspornya. Empat laporan berikutnya memakai trait ini supaya
- * susunannya sama tanpa menyalin kode yang sama empat kali, dan supaya menambah laporan berikutnya
- * tidak berarti menebak-nebak polanya.
- *
- * Halaman yang memakainya menyediakan: properti `$rows`, metode `generate()`, dan empat keterangan
- * di bawah ini.
- */
 trait LaporanSeragam
 {
-    /** Judul yang dicetak di berkas PDF dan Excel. */
     abstract public function judulLaporan(): string;
 
-    /** Keterangan periode, dicetak di bawah judul. */
     abstract public function labelPeriode(): string;
 
-    /**
-     * Angka ringkas yang tampil di layar dan ikut tercetak.
-     *
-     * @return array<string, string>
-     */
     abstract public function ringkasan(): array;
 
-    /**
-     * Judul kolom tabel ekspor.
-     *
-     * @return array<int, string>
-     */
     abstract public function kolomEkspor(): array;
 
-    /**
-     * Isi tabel ekspor, satu array per baris, urut sesuai judul kolomnya.
-     *
-     * @return iterable<int, array<int, string|int|float|null>>
-     */
     abstract public function barisEkspor(): iterable;
 
-    /** Nama berkas tanpa ekstensi, misal `laporan-kedaluwarsa`. */
     abstract public function namaBerkas(): string;
 
     protected function getHeaderActions(): array
     {
         return [
-            // Filter sudah menghitung ulang sendiri saat diubah. Tombol ini untuk menarik angka
-            // terbaru bila petugas lain mencatat transaksi selagi halaman terbuka.
             Action::make('generate')
                 ->label('Muat Ulang')
                 ->icon(Heroicon::OutlinedArrowPath)

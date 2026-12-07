@@ -95,7 +95,6 @@ class MedicineStockDetail extends Page implements HasTable
         return 'Kartu Stok Obat';
     }
 
-    /** Subjudul: obat yang sedang dilihat, supaya jelas tanpa menengok filter. */
     public function getSubheading(): ?string
     {
         if (! $this->medicine) {

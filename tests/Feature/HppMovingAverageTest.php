@@ -10,10 +10,6 @@ use App\Models\ReceiveOrderItem;
 use App\Services\StockCardService;
 use App\Services\StockMovementService;
 
-/**
- * Karakterisasi HPP rata-rata bergerak dan aturan hapus dokumen
- * (rencana-revisi-2026-09 §4.3, B5, R8). Tabel contoh §4.3 direproduksi persis.
- */
 beforeEach(function () {
     seedMasterFixtures();
     $this->movement = app(StockMovementService::class);
@@ -120,8 +116,8 @@ it('mereproduksi tabel contoh §4.3 baris per baris', function () {
         ['C', 10, 17200, 17200],
         ['D', 10, 20000, 18600],
         ['C', 2, 18600, 18600],
-        ['C', 10, 18600, 18600], // penjualan 18 dipecah FEFO: 10 dari batch 2 …
-        ['C', 8, 18600, 18600],  // … dan 8 dari batch 3 (.2)
+        ['C', 10, 18600, 18600],
+        ['C', 8, 18600, 18600],
         ['D', 10, 19000, 19000],
     ]);
 
@@ -142,7 +138,7 @@ it('mempertahankan HPP terakhir saat stok 0 (C4 tidak hilang)', function () {
 it('membulatkan HPP ke atas ke rupiah bulat', function () {
     $m = makeMedicine();
     receiveOn('2026-09-01', $m, 3, 10000);
-    receiveOn('2026-09-02', $m, 4, 10001); // (30000 + 40004) / 7 = 10000,57 → 10001
+    receiveOn('2026-09-02', $m, 4, 10001);
 
     expect($this->stockCard->currentHpp($m->id))->toBe(10001);
 });
@@ -153,12 +149,10 @@ it('menghitung ulang HPP ketika penjualan sebelum suatu penerimaan dihapus', fun
     $sale = sellOn('2026-09-03', $m, 5);
     receiveOn('2026-09-05', $m, 20, 16000);
 
-    // (5 × 22.000 + 20 × 16.000) / 25 = 17.200
     expect($this->stockCard->currentHpp($m->id))->toBe(17200);
 
     $sale->delete();
 
-    // Saldo saat batch 2 masuk kini 10: (10 × 22.000 + 20 × 16.000) / 30 = 18.000
     expect($this->stockCard->currentHpp($m->id))->toBe(18000)
         ->and(MedicineStock::where('order_id', $sale->id)->count())->toBe(0)
         ->and($this->stockCard->physicalStock($m->id))->toBe(30);
@@ -181,7 +175,6 @@ it('menolak penghapusan RO yang batch-nya sudah dikonsumsi (R8)', function () {
     $ro = receiveOn('2026-09-01', $m, 10, 5000);
     $sale = sellOn('2026-09-02', $m, 4);
 
-    // Atribusi lapisan (alokasi FEFO menyusul di E4) di sini disetel langsung.
     $layer = MedicineStock::where('receive_order_id', $ro->id)->first();
     MedicineStock::where('order_id', $sale->id)->update(['layer_stock_id' => $layer->id]);
 

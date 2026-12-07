@@ -29,8 +29,6 @@ class CheckStockAndExpiryCommand extends Command
             return self::SUCCESS;
         }
 
-        // Q1: batch bisa kedaluwarsa tanpa ada mutasi, jadi status stok (berbasis stok tersedia, B4)
-        // dihitung ulang dulu untuk semua obat aktif sebelum dipindai.
         $this->refreshStockStatuses();
 
         $this->checkLowStock($users);
@@ -83,7 +81,6 @@ class CheckStockAndExpiryCommand extends Command
         $today = Carbon::now()->startOfDay()->toDateString();
         $threshold = Carbon::now()->addDays($days)->toDateString();
 
-        // F5: hanya lapisan (batch) yang masih bersisa batch yang sudah habis terjual tidak diperingatkan.
         $expiring = MedicineStock::layers()
             ->whereNotNull('expired_date')
             ->whereBetween('expired_date', [$today, $threshold])

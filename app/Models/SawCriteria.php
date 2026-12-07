@@ -4,10 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Kriteria SAW. Dikunci tepat empat (C1–C4, K8); yang dapat diubah admin: nama, jenis,
- * bobot, dan skala konversi. Tidak ada skala per obat atau per satuan (K6).
- */
 class SawCriteria extends Model
 {
     protected $table = 'saw_criteria';
@@ -40,13 +36,6 @@ class SawCriteria extends Model
         return $this->type === 'cost';
     }
 
-    /**
-     * Konversi nilai mentah ke skala 1-5 berdasarkan scale_rules.
-     * Format: [{"min": null|number, "max": null|number, "score": 1..5}, ...] semua batas
-     * INKLUSIF (B2); null = terbuka. Aturan berdesimal (C1 rasio) ditulis dua desimal tanpa
-     * celah dan nilai mentahnya dibulatkan dua desimal sebelum dicocokkan (K14).
-     * null → 0 = data tidak tersedia.
-     */
     public function convertToScore(int|float|null $rawValue): int
     {
         if ($rawValue === null) {
@@ -70,7 +59,6 @@ class SawCriteria extends Model
         return 0;
     }
 
-    /** Σ bobot kriteria aktif, dibulatkan 3 desimal (K7). */
     public static function totalActiveWeight(): float
     {
         return round((float) static::query()->where('is_active', true)->sum('weight'), 3);

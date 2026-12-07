@@ -7,16 +7,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/**
- * Satu baris kartu stok, selalu dalam satuan jual obat.
- *
- * Baris D adalah lapisan batch (batch_number, expired_date, jejak asal RO). Baris C menunjuk
- * lapisan yang dikuranginya lewat layer_stock_id. Kolom hpp = harga pokok baris itu
- * (harga beli untuk D, HPP rata-rata saat keluar untuk C); hpp_avg = HPP rata-rata
- * bergerak sesudah baris ini (rencana-revisi-2026-09 §4.3).
- *
- * Tidak ada soft delete: baris dihapus sungguhan saat dokumennya dihapus (B5).
- */
 class MedicineStock extends Model
 {
     protected $fillable = [
@@ -74,25 +64,21 @@ class MedicineStock extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
-    /** Lapisan (baris D) yang dikurangi baris C ini. */
     public function layer(): BelongsTo
     {
         return $this->belongsTo(self::class, 'layer_stock_id');
     }
 
-    /** Baris C yang mengurangi lapisan (baris D) ini. */
     public function consumptions(): HasMany
     {
         return $this->hasMany(self::class, 'layer_stock_id');
     }
 
-    /** Hanya baris D setiap baris D adalah satu lapisan batch. */
     public function scopeLayers(Builder $query): Builder
     {
         return $query->where('type_account', 'D');
     }
 
-    /** Lapisan yang sisanya masih > 0 (dihitung di SQL supaya bisa dipakai query tabel/widget). */
     public function scopeWithRemainingStock(Builder $query): Builder
     {
         return $query->whereRaw(
@@ -100,7 +86,6 @@ class MedicineStock extends Model
         );
     }
 
-    /** Sisa lapisan = qty D − Σ qty C yang menunjuknya. Hanya bermakna untuk baris D. */
     public function getRemainingAttribute(): int
     {
         if ($this->type_account !== 'D') {
@@ -118,7 +103,6 @@ class MedicineStock extends Model
 
     public function isExpired(): bool
     {
-        // Kedaluwarsa sejak tanggal ED itu sendiri (ED disimpan tanggal 1 bulan, R3/B1).
         return $this->expired_date !== null && $this->expired_date->lte(today());
     }
 }

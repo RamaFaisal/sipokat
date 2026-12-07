@@ -80,8 +80,6 @@ class StockCardService
             });
         }
 
-        // Urut menaik: calculateRunningStock() menjalankan saldo dari yang paling lama, dan urutan
-        // yang sama ini juga yang tampil di kartu stok (Stok Awal di atas, Stok Akhir di bawah).
         return $query->orderBy('date', 'asc')
             ->orderBy('id', 'asc')
             ->get();
@@ -242,10 +240,6 @@ class StockCardService
         ];
     }
 
-    /**
-     * Stok fisik = Σ D − Σ C seluruh lapisan (termasuk yang kedaluwarsa dan belum dimusnahkan).
-     * Tidak ada saringan ke dokumen induk: baris ledger dihapus sungguhan saat dokumennya dihapus (B5).
-     */
     public function physicalStock(int $medicineId): int
     {
         $base = MedicineStock::where('medicine_id', $medicineId);
@@ -256,12 +250,6 @@ class StockCardService
         return (int) ($totalIn - $totalOut);
     }
 
-    /**
-     * Semua lapisan (baris D) satu obat beserta sisanya, urut FEFO: lapisan tanpa ED (data lama)
-     * paling dulu, lalu ED terdekat, lalu id.
-     *
-     * @return Collection<int, MedicineStock>
-     */
     public function layers(int $medicineId): Collection
     {
         return MedicineStock::layers()
@@ -273,7 +261,6 @@ class StockCardService
             ->get();
     }
 
-    /** Lapisan yang boleh dijual: sisa > 0 dan belum kedaluwarsa (`expired_date > hari ini`, B1). */
     public function sellableLayers(int $medicineId): Collection
     {
         return $this->layers($medicineId)
@@ -281,11 +268,6 @@ class StockCardService
             ->values();
     }
 
-    /**
-     * Stok tersedia (B4, F2) = sisa lapisan belum kedaluwarsa. Baris C lama yang tidak
-     * teratribusi ke lapisan mana pun (data tidak konsisten) tetap dikurangkan supaya angka
-     * tidak melebihi stok fisik.
-     */
     public function availableStock(int $medicineId): int
     {
         $fromLayers = $this->sellableLayers($medicineId)->sum('remaining');
@@ -298,17 +280,15 @@ class StockCardService
         return max(0, (int) $fromLayers - $unattributed);
     }
 
-    /** @deprecated pakai availableStock(); dipertahankan untuk pemanggil lama. */
     public function getAvailableStock(int $medicineId): float
     {
         return (float) $this->availableStock($medicineId);
     }
 
-    /** HPP rata-rata bergerak saat ini = hpp_avg baris kartu stok terakhir (urut tanggal, id). */
     public function currentHpp(int $medicineId): ?int
     {
         $avg = MedicineStock::where('medicine_id', $medicineId)
-            ->whereNotNull('hpp_avg') // baris yang belum di-replay (baru ditulis dalam transaksi) dilewati
+            ->whereNotNull('hpp_avg')
             ->orderByDesc('date')
             ->orderByDesc('id')
             ->value('hpp_avg');
@@ -316,7 +296,6 @@ class StockCardService
         return $avg === null ? null : (int) $avg;
     }
 
-    /** Status stok dari **stok tersedia** (belum kedaluwarsa, B4) dibanding batas waspada obat. */
     public function getAvailableStockLabel(int $medicineId): string
     {
         $medicine = Medicine::findOrFail($medicineId);

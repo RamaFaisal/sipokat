@@ -13,10 +13,6 @@ use App\Services\StockMovementService;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
 
-/**
- * Karakterisasi pengadaan (rencana-revisi-2026-09 Bagian 2 & 3): konversi kemasan,
- * status PO turunan dari sisa, satu PO → banyak RO, dan aturan edit RO (R8).
- */
 beforeEach(function () {
     seedMasterFixtures();
     $this->movement = app(StockMovementService::class);
@@ -77,10 +73,8 @@ it('mengonversi baris kemasan ke satuan jual: 5 Box isi 10 @ 41.000 → 50 @ 4.1
 
     expect($data['qty'])->toBe(50)
         ->and($data['price'])->toBe(4100.0)
-        // pack_price ikut tersimpan (bukan dibuang): nomor faktur harus bertahan lewat pembagian itu.
         ->and($data['pack_price'])->toBe(41000.0);
 
-    // Baris lama tanpa pack_price tersimpan: harga per kemasan dihitung balik dari price (fallback).
     expect(PackLine::hydrate(['pack_size' => 10, 'price' => 4100])['pack_price'])->toBe(41000);
 });
 
@@ -109,7 +103,6 @@ it('membulatkan harga per kemasan ke rupiah bulat saat form edit PO dibuka, wala
     $page = Livewire::test(\App\Filament\Resources\PurchaseOrders\Pages\EditPurchaseOrder::class, ['record' => $po->getRouteKey()]);
     $key = firstRowKey($page, 'items');
 
-    // Tanpa dibulatkan, 13.666,67 x 3 = 41.000,01 dibaca topeng (0 desimal) sebagai Rp 4.100.001.
     expect($page->get("data.items.{$key}.pack_price"))->toBe(41000)
         ->and($page->get("data.items.{$key}.subtotal"))->toBe('82.000');
 });
@@ -136,7 +129,7 @@ it('menurunkan status PO dari sisa: belum → sebagian → lengkap, lewat bebera
     expect($po->fresh()->status_receive_order)->toBe(PurchaseOrder::STATUS_PARTIAL)
         ->and($po->remainingByMedicine())->toBe([$a->id => 50, $b->id => 20]);
 
-    roFor($po, [[$a, 30, 4100], [$a, 20, 4100]]); // dua batch untuk obat yang sama dalam satu faktur
+    roFor($po, [[$a, 30, 4100], [$a, 20, 4100]]);
     roFor($po, [[$b, 20, 7000]]);
 
     expect($po->fresh()->status_receive_order)->toBe(PurchaseOrder::STATUS_RECEIVED)
@@ -184,7 +177,6 @@ it('menomori RO per hari: RO{YYYYMMDD}0001, 0002', function () {
     $first = roFor($po, [[$a, 1, 1000]]);
     $second = roFor($po, [[$a, 1, 1000]]);
 
-    // Satu format dengan PO, penjualan, dan opname sejak 2026-09-28 (K12): tanpa pemisah.
     $prefix = 'RO'.now()->format('Ymd');
     expect($first->receive_order_number)->toBe($prefix.'0001')
         ->and($second->receive_order_number)->toBe($prefix.'0002');
@@ -261,9 +253,6 @@ it('menampilkan batas koreksi di form edit RO, bukan di form penerimaan baru', f
 });
 
 it('menghitung total dari pack_qty x pack_price, bukan qty x price, saat isi kemasan tidak habis dibagi', function () {
-    // Faktur asli: 50 Box isi 12 @ Rp8.000 + 3 Box isi 10 @ Rp1.700 = Rp405.100. price per satuan
-    // jual (8.000 / 12 dibulatkan jadi 666,67) x qty menghasilkan Rp405.102 bukan ini yang dicetak
-    // di faktur, dan bukan yang boleh ditulis ke pembukuan.
     $a = makeMedicine();
     $b = makeMedicine();
 

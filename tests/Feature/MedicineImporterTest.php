@@ -7,10 +7,6 @@ use App\Models\Unit;
 use Filament\Actions\Imports\Models\Import;
 use Illuminate\Validation\ValidationException;
 
-/**
- * Tombol "Import Obat" (Filament ImportAction, berkas CSV). Importer dijalankan
- * persis seperti job ImportCsv: __invoke(baris) dengan peta kolom header CSV.
- */
 beforeEach(function () {
     seedMasterFixtures();
     Unit::create(['name' => 'Box', 'alias' => 'BOX']);

@@ -29,8 +29,6 @@ class Order extends Model
 
     protected static function booted(): void
     {
-        // B5: menghapus dokumen menghapus baris kartu stoknya sungguhan, lalu HPP di-replay
-        // dan status stok disegarkan. Gagal (R8) → dokumen tidak jadi dihapus.
         static::deleting(function (Order $doc) {
             $movement = app(StockMovementService::class);
             $movement->refreshStockStatus($movement->reverseSale($doc));

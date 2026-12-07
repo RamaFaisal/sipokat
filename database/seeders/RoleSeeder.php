@@ -8,22 +8,6 @@ use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
-/**
- * Tiga peran sesuai Tabel 3.2 naskah (rencana-sidang-2026-10 §3 B1):
- *
- * - `admin` Admin: akses penuh (semua permission Shield).
- * - `petugas` Petugas Apotek: transaksi harian (PO/RO, penjualan, opname), master
- * obat/satuan/PBF hanya baca, menjalankan perhitungan SPK, lihat laporan.
- * - `pemilik` Pemilik atau Manajer: monitoring baca-saja (dashboard, SAW, laporan, data
- * inventory) tanpa satu pun izin tulis.
- *
- * Nama permission mengikuti `config/filament-shield.php` (pemisah `:`, huruf Pascal),
- * mis. `ViewAny:Medicine`, `View:LaporanRekap`. Permission dibuat oleh `shield:generate`;
- * seeder ini memanggilnya lebih dulu supaya `db:seed` di server baru tetap utuh tanpa
- * langkah manual (hanya bagian permission, berkas policy sudah ikut ter-commit).
- *
- * Idempoten: `syncPermissions` menulis ulang matriks, aman dijalankan berkali-kali.
- */
 class RoleSeeder extends Seeder
 {
     public const ADMIN = 'admin';
@@ -32,10 +16,8 @@ class RoleSeeder extends Seeder
 
     public const PEMILIK = 'pemilik';
 
-    /** Resource yang boleh dibaca dan ditulis penuh oleh Petugas. */
     private const WRITE = ['ViewAny', 'View', 'Create', 'Update', 'Delete'];
 
-    /** Hanya melihat. */
     private const READ = ['ViewAny', 'View'];
 
     public function run(): void
@@ -55,60 +37,44 @@ class RoleSeeder extends Seeder
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 
-    /**
-     * Petugas Apotek: "mengelola data obat masuk dan obat keluar, melihat stok dan masa
-     * kedaluwarsa, serta menjalankan proses perhitungan SPK" (Tabel 3.2). Master obat,
-     * satuan, dan PBF sengaja hanya baca master adalah wewenang Admin; Petugas tetap
-     * perlu melihatnya untuk mengisi baris PO/RO/penjualan. `Delete` pada dokumen
-     * transaksi wajib ada: penjualan tidak bisa diedit, koreksinya hapus lalu buat ulang
-     * (aturan S1), dan penghapusan itu yang membalikkan ledger lewat StockMovementService.
-     */
     private function petugasPermissions(): array
     {
         return array_merge(
             $this->for(self::WRITE, ['PurchaseOrder', 'ReceiveOrder', 'Order', 'MedicineStockOpname']),
             $this->for(self::READ, ['Medicine', 'Unit', 'Supplier', 'MedicineStock', 'SawCriteria']),
-            $this->pages(),
+            $this->sharedPages(),
             $this->widgets(),
         );
     }
 
-    /**
-     * Pemilik atau Manajer: "melihat laporan inventory, hasil rekomendasi SPK, dan
-     * informasi pendukung keputusan restock" (Tabel 3.2). Tidak ada izin tulis sama
-     * sekali: "Buat PO" dari ranking disembunyikan oleh guard di halaman SPK. Memuat
-     * ulang peringkat boleh, karena sejak snapshot dihapus perhitungan tidak menulis apa pun.
-     */
     private function pemilikPermissions(): array
     {
         return array_merge(
-            $this->for(self::READ, [
-                'Medicine', 'Unit', 'Supplier', 'MedicineStock', 'MedicineStockOpname',
-                'PurchaseOrder', 'ReceiveOrder', 'Order', 'SawCriteria',
-            ]),
-            $this->pages(),
+            $this->for(self::READ, ['MedicineStock', 'SawCriteria']),
+            $this->sharedPages(),
+            $this->laporanPages(),
             $this->widgets(),
         );
     }
 
-    /**
-     * Halaman kustom yang dipakai kedua peran non-Admin. `View:ManageGeneralSettings`
-     * (PPN, identitas apotek) sengaja tidak masuk itu milik Admin.
-     */
-    private function pages(): array
+    private function sharedPages(): array
     {
         return [
             'View:Dashboard',
             'View:MedicineStockDetail',
+            'View:SawCalculation',
+        ];
+    }
+
+    private function laporanPages(): array
+    {
+        return [
             'View:LaporanRekap',
             'View:LaporanKedaluwarsa',
             'View:LaporanStokObat',
             'View:LaporanPembelianPbf',
             'View:LaporanOpname',
             'View:LaporanMoving',
-            // Halaman peringkat SAW. Sejak snapshot dihapus (2026-09-27) membukanya tidak
-            // menulis apa pun, jadi cukup izin baca termasuk untuk Pemilik.
-            'View:SawCalculation',
         ];
     }
 
@@ -123,11 +89,6 @@ class RoleSeeder extends Seeder
         ];
     }
 
-    /**
-     * @param  list<string>  $prefixes
-     * @param  list<string>  $subjects
-     * @return list<string>
-     */
     private function for(array $prefixes, array $subjects): array
     {
         $names = [];
@@ -140,12 +101,6 @@ class RoleSeeder extends Seeder
         return $names;
     }
 
-    /**
-     * Permission yang belum ada di basis data dilewati diam-diam (mis. halaman dihapus
-     * di revisi berikutnya) supaya seeder tidak menggagalkan seluruh `db:seed`.
-     *
-     * @param  list<string>  $permissions
-     */
     private function sync(string $roleName, array $permissions): void
     {
         $role = Role::firstOrCreate(['name' => $roleName, 'guard_name' => 'web']);

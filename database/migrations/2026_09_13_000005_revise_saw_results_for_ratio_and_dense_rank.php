@@ -4,16 +4,6 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-/**
- * SAW (rencana-revisi-2026-09 Bagian 7, tahap E5).
- *
- * - c1_raw kini rasio stok ÷ min_stock (K1); stok tersedia dan min_stock disimpan terpisah supaya
- *   tabel tetap menampilkan angka yang dikenal apoteker ("Stok 18 (min 20)").
- * - rank = tingkat padat (K9: nilai seri → nomor sama); sort_order = urutan tampil (tie-breaker).
- * - excluded_count = obat aktif tanpa riwayat kartu stok yang dikecualikan (K0).
- *
- * Snapshot lama tetap terbaca: kolom baru nullable/0.
- */
 return new class extends Migration
 {
     public function up(): void

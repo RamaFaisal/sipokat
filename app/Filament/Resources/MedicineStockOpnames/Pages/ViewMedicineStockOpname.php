@@ -41,7 +41,6 @@ class ViewMedicineStockOpname extends ViewRecord implements HasForms, HasTable
     {
         return $schema
             ->components([
-                // Baris 1: empat isian ringkas; baris 2: keterangan selebar section.
                 \Filament\Schemas\Components\Section::make('Informasi Stock Opname')
                     ->columns(4)
                     ->columnSpanFull()
@@ -111,13 +110,11 @@ class ViewMedicineStockOpname extends ViewRecord implements HasForms, HasTable
                     ->placeholder('-')
                     ->wrap()
                     ->width('35%'),
-                // HPP obat per satuan jual saat opname; Σ-nya tidak bermakna, jadi tanpa baris rangkuman.
                 TextColumn::make('hpp')
                     ->label('HPP / satuan jual')
                     ->money('IDR')
                     ->alignEnd()
                     ->width('1%'),
-                // Nilai penyesuaian = jumlah × HPP, bertanda: masuk (+), keluar (−). Rangkumannya = selisih bersih nilai persediaan.
                 TextColumn::make('value')
                     ->label('Nilai')
                     ->width('1%')
@@ -134,7 +131,6 @@ class ViewMedicineStockOpname extends ViewRecord implements HasForms, HasTable
                                 $out = (float) (clone $query)->where('type_account', 'C')->selectRaw('COALESCE(SUM(qty * hpp), 0) AS v')->value('v');
                                 $net = $in - $out;
 
-                                // Dua baris pendek: teks satu baris yang panjang membuat kolom ini merebut lebar dari Keterangan.
                                 return new \Illuminate\Support\HtmlString(sprintf(
                                     '<div class="text-right"><div class="font-semibold %s">%s Rp %s</div><div class="text-xs text-gray-500">masuk Rp %s · keluar Rp %s</div></div>',
                                     $net < 0 ? 'text-danger-600' : 'text-success-600',

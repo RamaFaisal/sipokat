@@ -8,12 +8,6 @@ use App\Models\User;
 use App\Services\StockMovementService;
 use Illuminate\Support\Facades\Gate;
 
-/**
- * Kartu stok ditampilkan kronologis, paling lama di atas (dibalik 2026-10-03 atas permintaan
- * peneliti: bentuk ini yang lazim dibaca sebagai kartu stok/buku besar, Stok Awal di atas dan
- * Stok Akhir di bawah, dan konsisten dengan urutan di Detail Stock Opname). StockCardService
- * sudah menghitung saldo berjalan menaik; halaman ini tidak lagi membaliknya untuk tampilan.
- */
 beforeEach(function () {
     seedMasterFixtures();
     Gate::before(fn () => true);
@@ -52,9 +46,6 @@ it('menampilkan kartu stok sungguhan dari yang paling lama di halaman', function
     OrderItem::create(['order_id' => $order2->id, 'medicine_id' => $obat->id, 'medicine_name' => $obat->name, 'qty' => 20, 'price' => FIXTURE_SALE_PRICE]);
     $movement->recordSale($order2);
 
-    // Semua bertanggal hari ini: kartu stok menyaring bulan berjalan, jadi memakai hari-hari
-    // sebelumnya membuat tes ini merah setiap tanggal 1. Urutan dalam satu tanggal mengikuti id,
-    // paling lama di atas: RO-URUT-0001 (saldo 100), ORD-URUT-0001 (70), ORD-URUT-0002 (50).
     $this->get('/admin/medicine-stock-detail?record='.$obat->id)
         ->assertOk()
         ->assertSeeInOrder(['RO-URUT-0001', 'ORD-URUT-0001', 'ORD-URUT-0002']);
@@ -67,10 +58,6 @@ it('membuat filter Tahun, Bulan, dan Supplier langsung berlaku tanpa tombol Filt
         ->assertOk()
         ->getContent();
 
-    // Select-nya memakai wire:model.live, bukan lagi dibungkus <form wire:submit.prevent>, dan
-    // tombol "Filter" sudah tidak ada sama sekali (hanya aksi Export yang tersisa di slot itu).
-    // Satu-satunya "Filter" yang tersisa di halaman ini adalah nama properti Livewire
-    // tableFilters/tableDeferredFilters bawaan InteractsWithTable, bukan teks tombol.
     expect($html)->toContain('wire:model.live="year"')
         ->toContain('wire:model.live="month"')
         ->toContain('wire:model.live="selectedSupplier"')

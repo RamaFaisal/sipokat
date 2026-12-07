@@ -9,20 +9,8 @@ use Illuminate\Validation\ValidationException;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Throwable;
 
-/**
- * Menjalankan Importer Filament atas berkas Excel, bukan hanya CSV.
- *
- * `ImportAction` bawaan Filament membaca berkasnya dengan league/csv, jadi .xlsx tidak bisa dipakai
- * betapapun tipe berkas yang diterima disetel. Yang diganti di sini hanya pembacanya: berkas dibaca
- * PhpSpreadsheet (sudah dipakai `RealDataImporter`), lalu tiap baris diserahkan ke kelas Importer
- * yang sudah ada. Dengan begitu tebakan nama kolom, aturan validasi, dan pengenalan data lama lewat
- * `resolveRecord()` tetap satu sumber, tidak ditulis dua kali.
- *
- * CSV ikut terbaca karena PhpSpreadsheet juga membacanya, jadi berkas lama tetap bisa dipakai.
- */
 class SpreadsheetImporter
 {
-    /** Tipe berkas yang diterima kotak unggah. */
     public const TIPE = [
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'application/vnd.ms-excel',
@@ -30,10 +18,6 @@ class SpreadsheetImporter
         'text/plain',
     ];
 
-    /**
-     * @param  class-string<Importer>  $importerClass
-     * @return array{berhasil: int, gagal: int, pesan: array<int, string>}
-     */
     public static function jalankan(string $importerClass, string $path, string $namaBerkas): array
     {
         [$header, $baris] = self::baca($path);
@@ -70,7 +54,6 @@ class SpreadsheetImporter
                 $importer($isi);
                 $berhasil++;
             } catch (ValidationException $e) {
-                // Nomor baris dihitung seperti yang terlihat di Excel, jadi bisa langsung dibuka.
                 $pesan[] = 'Baris '.$nomor.': '.collect($e->errors())->flatten()->implode(' ');
             } catch (Throwable $e) {
                 $pesan[] = 'Baris '.$nomor.': '.$e->getMessage();
@@ -86,16 +69,10 @@ class SpreadsheetImporter
         return [
             'berhasil' => $berhasil,
             'gagal' => count($baris) - $berhasil,
-            // Pesan dibatasi supaya notifikasinya tetap terbaca; sisanya cukup dihitung.
             'pesan' => array_slice($pesan, 0, 5),
         ];
     }
 
-    /**
-     * Baris judul kolom dan baris isinya, keyed nomor baris seperti di Excel.
-     *
-     * @return array{0: array<int, string>, 1: array<int, array<string, mixed>>}
-     */
     private static function baca(string $path): array
     {
         $sheet = IOFactory::load($path)->getActiveSheet()->toArray(null, true, false, false);
@@ -141,22 +118,11 @@ class SpreadsheetImporter
         return [$header, $baris];
     }
 
-    /**
-     * @param  array<int, mixed>  $isi
-     */
     private static function kosong(array $isi): bool
     {
         return collect($isi)->filter(fn ($nilai): bool => filled($nilai))->isEmpty();
     }
 
-    /**
-     * Pasangan nama kolom importer dengan judul kolom di berkas, memakai daftar tebakan yang sudah
-     * ada di tiap `ImportColumn`.
-     *
-     * @param  class-string<Importer>  $importerClass
-     * @param  array<int, string>  $header
-     * @return array{0: array<string, string|null>, 1: array<int, string>} peta kolom, kolom wajib yang tidak ketemu
-     */
     private static function petakanKolom(string $importerClass, array $header): array
     {
         $peta = [];
@@ -171,7 +137,6 @@ class SpreadsheetImporter
                     continue;
                 }
 
-                // getGuesses() sudah mengembalikan bentuk huruf kecil beserta variannya.
                 if (in_array(Str::lower($judul), $tebakan, true)) {
                     $cocok = $judul;
                     break;

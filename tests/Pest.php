@@ -10,25 +10,9 @@ use App\Models\ReceiveOrderItem;
 use App\Models\Supplier;
 use App\Models\Unit;
 
-/*
-|--------------------------------------------------------------------------
-| Test Case
-|--------------------------------------------------------------------------
-*/
-
 pest()->extend(Tests\TestCase::class)
     ->use(Illuminate\Foundation\Testing\RefreshDatabase::class)
     ->in('Feature');
-
-/*
-|--------------------------------------------------------------------------
-| Fixture
-|--------------------------------------------------------------------------
-|
-| Master data minimal yang dibutuhkan hampir semua tes. Dipanggil dari
-| beforeEach() dan menaruh hasilnya di properti test case.
-|
-*/
 
 function seedMasterFixtures(): void
 {
@@ -74,7 +58,6 @@ function makePurchaseOrder(): PurchaseOrder
     ]);
 }
 
-/** Penerimaan beserta itemnya, TANPA entri kartu stok. */
 function makeReceiveOrder(
     Medicine $medicine,
     int $qty,
@@ -109,11 +92,9 @@ function makeReceiveOrder(
     return $receiveOrder;
 }
 
-/** Harga fixture: harga hidup di transaksi, bukan di master obat (rencana M4, M5). */
 const FIXTURE_PURCHASE_PRICE = 5000;
 const FIXTURE_SALE_PRICE = 7500;
 
-/** Penjualan beserta itemnya, TANPA entri kartu stok. */
 function makeOrder(Medicine $medicine, int $qty): Order
 {
     static $seq = 0;
@@ -136,7 +117,6 @@ function makeOrder(Medicine $medicine, int $qty): Order
     return $order;
 }
 
-/** Penerimaan + lapisan kartu stok lewat service jalur yang sama dengan CreateReceiveOrder::afterCreate(). */
 function receiveInto(Medicine $medicine, int $qty, ?string $expiredDate = null, string $batch = 'B-001'): ReceiveOrder
 {
     $receiveOrder = makeReceiveOrder($medicine, $qty, $expiredDate, $batch);
@@ -145,7 +125,6 @@ function receiveInto(Medicine $medicine, int $qty, ?string $expiredDate = null, 
     return $receiveOrder;
 }
 
-/** Penjualan + alokasi FEFO lewat service jalur yang sama dengan CreateOrder::afterCreate(). */
 function sellFrom(Medicine $medicine, int $qty): Order
 {
     $order = makeOrder($medicine, $qty);
@@ -154,11 +133,6 @@ function sellFrom(Medicine $medicine, int $qty): Order
     return $order;
 }
 
-/**
- * Jalankan SAW dan kembalikan hasilnya dalam bentuk objek yang enak dibaca di tes.
- * SAW tidak lagi menyimpan snapshot (2026-09-27), jadi baris hasil berupa array
- * dibungkus Fluent supaya tetap bisa diakses seperti `$row->c1_score`.
- */
 function sawRun(
     App\Services\SawCalculationService $service,
     ?Illuminate\Support\Carbon $start = null,
@@ -174,16 +148,11 @@ function sawRun(
     ];
 }
 
-/**
- * Kunci baris pertama sebuah repeater Filament. Baris bawaan berkunci acak, jadi mengisi
- * "items.0.qty" akan membuat baris kedua, bukan mengisi yang sudah ada.
- */
 function firstRowKey(\Livewire\Features\SupportTesting\Testable $c, string $repeater): string|int
 {
     return array_key_first($c->get("data.{$repeater}") ?? []) ?? 0;
 }
 
-/** Isi baris pertama repeater alih-alih menambah baris baru berkunci angka. */
 function firstRow(\Livewire\Features\SupportTesting\Testable $c, string $repeater, array $row): array
 {
     $key = firstRowKey($c, $repeater);

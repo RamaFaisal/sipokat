@@ -15,19 +15,12 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/**
- * Import master data menerima Excel, bukan hanya CSV (permintaan peneliti 2026-09-30).
- *
- * Aturan kolomnya tidak ditulis ulang: yang diuji adalah berkas .xlsx benar-benar sampai ke kelas
- * Importer yang sudah ada, lengkap dengan tebakan judul kolom, validasi, dan pengenalan data lama.
- */
 beforeEach(function () {
     seedMasterFixtures();
     Gate::before(fn () => true);
     $this->actingAs(User::factory()->create());
 });
 
-/** Menulis baris ke berkas .xlsx sementara dan mengembalikan pathnya. */
 function berkasExcel(array $baris): string
 {
     $spreadsheet = new Spreadsheet;
@@ -94,7 +87,6 @@ it('mengenali PBF yang namanya sudah ada, bukan membuat ganda', function () {
     $hasil = SpreadsheetImporter::jalankan(SupplierImporter::class, $path, 'pbf.xlsx');
     @unlink($path);
 
-    // Nama di berkas menimpa ejaan yang tersimpan, jadi dicocokkan tanpa memandang huruf besar.
     expect($hasil['berhasil'])->toBe(1)
         ->and(Supplier::count())->toBe($sebelum)
         ->and(Supplier::whereRaw('LOWER(name) = ?', ['pbf fixture'])->value('address'))->toBe('Alamat Baru');
@@ -127,7 +119,6 @@ it('melaporkan baris yang gagal validasi tanpa menggagalkan baris lainnya', func
 
     expect($hasil['berhasil'])->toBe(1)
         ->and($hasil['gagal'])->toBe(1)
-        // Nomor baris mengikuti yang terlihat di Excel supaya mudah dibuka.
         ->and($hasil['pesan'][0])->toStartWith('Baris 2:')
         ->and(Medicine::where('name', 'OBAT KATEGORI BENAR')->exists())->toBeTrue()
         ->and(Medicine::where('name', 'OBAT KATEGORI SALAH')->exists())->toBeFalse();
@@ -136,7 +127,6 @@ it('melaporkan baris yang gagal validasi tanpa menggagalkan baris lainnya', func
 it('menyediakan tombol import beserta unduhan template di dalam modalnya', function (string $halaman, string $importer) {
     $uji = Livewire::test($halaman)
         ->assertActionExists('impor')
-        // Template bukan tombol header, melainkan tautan di dalam modal import.
         ->assertActionDoesNotExist('unduhTemplate')
         ->assertOk();
 
@@ -151,7 +141,6 @@ it('menyediakan tombol import beserta unduhan template di dalam modalnya', funct
 ]);
 
 it('tidak lagi meminta kolom status dan tetap mengaktifkan data hasil import', function () {
-    // Kolom Status dari berkas lama sengaja ikut disertakan: harus diabaikan, bukan bikin gagal.
     $pbfPath = berkasExcel([
         ['Nama Supplier', 'Alamat', 'Status'],
         ['PT. Tanpa Status', 'Semarang', 'inactive'],
@@ -172,7 +161,6 @@ it('tidak lagi meminta kolom status dan tetap mengaktifkan data hasil import', f
 
     expect($kolom(SupplierImporter::class))->not->toContain('status')
         ->and($kolom(MedicineImporter::class))->not->toContain('status')
-        // Bawaan kolom status di tabel suppliers adalah inactive, jadi harus diaktifkan sendiri.
         ->and(Supplier::where('name', 'PT. Tanpa Status')->value('status'))->toBe('active')
         ->and(Medicine::where('name', 'OBAT TANPA STATUS')->value('status'))->toBe('active');
 });

@@ -6,10 +6,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-/**
- * Satu penyesuaian opname pada satu lapisan (rencana-revisi-2026-09 §5.3): C mengurangi lapisan
- * `layer_stock_id`; D menambah lapisan baru dengan batch/ED (atau menyalin lapisan acuan).
- */
 class MedicineStockOpnameItem extends Model
 {
     use SoftDeletes;

@@ -6,9 +6,6 @@ use App\Models\MedicineStockOpnameItem;
 use App\Services\StockCardService;
 use App\Services\StockMovementService;
 
-/**
- * Karakterisasi stok per lapisan & FEFO (rencana-revisi-2026-09 Bagian 5, B4, F0–F6).
- */
 beforeEach(function () {
     seedMasterFixtures();
     $this->movement = app(StockMovementService::class);
@@ -72,7 +69,7 @@ it('menghapus penjualan memulihkan sisa lapisan yang dikurangi', function () {
 
 it('menetapkan status stok dari stok tersedia, bukan stok fisik (B4)', function () {
     $m = makeMedicine(['min_stock' => 20]);
-    receiveInto($m, 30, now()->subDays(1)->toDateString(), 'EXP'); // fisik 30, tersedia 0
+    receiveInto($m, 30, now()->subDays(1)->toDateString(), 'EXP');
 
     $this->stockCard->updateMedicineStockStatus($m->id);
 
@@ -110,7 +107,7 @@ it('opname per lapisan: batch baru menjadi lapisan dengan batch & ED-nya sendiri
     $new = MedicineStock::layers()->where('batch_number', 'BARU')->first();
     expect($new)->not->toBeNull()
         ->and($new->expired_date->toDateString())->toBe('2028-01-01')
-        ->and((int) $new->hpp)->toBe(FIXTURE_PURCHASE_PRICE) // HPP saat itu, bukan harga baru (S4)
+        ->and((int) $new->hpp)->toBe(FIXTURE_PURCHASE_PRICE)
         ->and($this->stockCard->availableStock($m->id))->toBe(13);
 });
 
@@ -131,7 +128,6 @@ it('backfill F6: baris C lama diatribusikan FEFO dan dipecah bila melintasi lapi
     receiveInto($m, 5, '2027-05-01', 'B1');
     receiveInto($m, 20, '2027-12-01', 'B2');
 
-    // Baris C "warisan" tanpa lapisan, seperti data sebelum revisi.
     $legacy = MedicineStock::create([
         'medicine_id' => $m->id, 'qty' => 7, 'type_account' => 'C', 'date' => today()->toDateString(), 'hpp' => 0,
     ]);

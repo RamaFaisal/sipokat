@@ -6,10 +6,6 @@ use App\Services\RealDataImporter;
 use App\Services\StockCardService;
 use App\Support\RealDataTemplate;
 
-/**
- * Template data riil + importer (rencana D5, C1–C3): contoh baris di template (dari faktur
- * PT. Nisa Permata Mulia) harus bisa dimuat apa adanya lewat jalur kartu stok.
- */
 beforeEach(function () {
     seedMasterFixtures();
     foreach ([['Botol', 'FLS'], ['Tube', 'TUB'], ['Box', 'BOX']] as [$n, $a]) {
@@ -31,18 +27,14 @@ it('memuat contoh template: obat, saldo awal, faktur per nomor, penjualan dan HP
     $calortusin = Medicine::where('name', 'CALORTUSIN KAPLET')->first();
     $stockCard = app(StockCardService::class);
 
-    // Saldo awal 35 @4.100 + faktur 10 Box × 10 @41.000 → 100 @4.100; terjual 3 → 132 tersedia.
     expect($calortusin->pack_size)->toBe(10)
         ->and($stockCard->physicalStock($calortusin->id))->toBe(132)
         ->and($stockCard->currentHpp($calortusin->id))->toBe(4100);
 
-    // Satu RO per faktur (R10) + satu RO saldo awal.
     expect(ReceiveOrder::count())->toBe(4)
         ->and(ReceiveOrder::where('invoice_number', '02028/NPM/5/24')->exists())->toBeTrue()
         ->and(ReceiveOrder::where('invoice_number', 'like', 'SALDO-AWAL-%')->first()->receive_date->toDateString())->toBe('2024-05-01');
 
-    // ED bulan-tahun → tanggal 1. Contoh di template relatif terhadap hari ini (dua tahun ke
-    // depan), jadi harapannya ikut dihitung, bukan ditulis mati.
     $layer = $stockCard->layers($calortusin->id)->firstWhere('batch_number', 'T10088BC');
     expect($layer->expired_date->toDateString())->toBe(now()->addYears(2)->startOfMonth()->toDateString());
 });

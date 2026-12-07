@@ -1,20 +1,5 @@
 <?php
 
-/*
-|--------------------------------------------------------------------------
-| Tes karakterisasi kartu stok
-|--------------------------------------------------------------------------
-|
-| Tes ini mengunci perilaku aritmetika stok APA ADANYA sebelum pekerjaan
-| stok per batch & FEFO (CLAUDE.md Section 13) dimulai. Tujuannya bukan
-| menyatakan perilaku sekarang sudah ideal, melainkan memastikan angka stok
-| tidak bergeser diam-diam saat lapisan batch ditambahkan.
-|
-| Cakupan: sisi BACA (Medicine::currentStock, StockCardService). Helper
-| fixture-nya ada di tests/Pest.php.
-|
-*/
-
 use App\Services\StockCardService;
 use Illuminate\Support\Carbon;
 
@@ -23,10 +8,6 @@ beforeEach(function () {
 
     seedMasterFixtures();
 });
-
-// ---------------------------------------------------------------------------
-// Aritmetika dasar
-// ---------------------------------------------------------------------------
 
 it('menambah stok dari entri penerimaan', function () {
     $medicine = makeMedicine();
@@ -67,10 +48,6 @@ it('menghasilkan angka yang sama antara currentStock dan getAvailableStock', fun
         ->and((float) $service->getAvailableStock($medicine->id))->toBe(73.0);
 });
 
-// ---------------------------------------------------------------------------
-// Cascade soft-delete
-// ---------------------------------------------------------------------------
-
 it('mengabaikan entri dari penjualan yang dihapus sementara', function () {
     $medicine = makeMedicine();
     receiveInto($medicine, 100);
@@ -107,10 +84,6 @@ it('memberi hasil cascade yang sama pada getAvailableStock', function () {
         ->and($medicine->currentStock())->toBe(100);
 });
 
-// ---------------------------------------------------------------------------
-// Label status stok
-// ---------------------------------------------------------------------------
-
 it('menandai stok kosong sebagai empty', function () {
     $medicine = makeMedicine(['min_stock' => 20]);
     $service = app(StockCardService::class);
@@ -131,8 +104,6 @@ it('menandai stok di bawah batas minimum sebagai almost_empty', function () {
 });
 
 it('menandai stok tepat di batas minimum sebagai available', function () {
-    // Batasnya ketat (`<`), bukan (`<=`). Perhatikan Medicine::isLowStock()
-    // memakai `<=` dead code dengan definisi tandingan, lihat CLAUDE.md 13.6.
     $medicine = makeMedicine(['min_stock' => 20]);
     receiveInto($medicine, 20);
     $service = app(StockCardService::class);
@@ -141,10 +112,6 @@ it('menandai stok tepat di batas minimum sebagai available', function () {
 
     expect($medicine->fresh()->stock_status)->toBe('available');
 });
-
-// ---------------------------------------------------------------------------
-// Kedaluwarsa (sumber kriteria C3) batch TERJAUH yang masih bersisa (rencana K3)
-// ---------------------------------------------------------------------------
 
 it('memakai batch dengan kedaluwarsa terjauh yang masih bersisa', function () {
     $medicine = makeMedicine();
@@ -160,8 +127,8 @@ it('mengabaikan batch yang sudah lewat tanggal kedaluwarsanya', function () {
     receiveInto($medicine, 50, now()->addDays(200)->toDateString(), 'B-AKTIF');
 
     expect($medicine->farthestExpiryDays())->toBe(200)
-        ->and($medicine->availableStock())->toBe(50)   // batch kedaluwarsa tidak tersedia (F2)
-        ->and($medicine->currentStock())->toBe(100);   // tapi masih ada secara fisik
+        ->and($medicine->availableStock())->toBe(50)
+        ->and($medicine->currentStock())->toBe(100);
 });
 
 it('memberi 0 hari saat stok tersedia habis (T2: obat kosong paling mendesak)', function () {
@@ -178,7 +145,7 @@ it('tidak lagi membaca batch yang sudah habis terjual (cacat lama tertutup lapis
     $medicine = makeMedicine();
     receiveInto($medicine, 10, now()->addDays(30)->toDateString(), 'B-DEKAT');
     receiveInto($medicine, 100, now()->addDays(400)->toDateString(), 'B-JAUH');
-    sellFrom($medicine, 10); // FEFO menghabiskan B-DEKAT
+    sellFrom($medicine, 10);
 
     expect($medicine->currentStock())->toBe(100)
         ->and($medicine->farthestExpiryDays())->toBe(400)

@@ -14,31 +14,14 @@ use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
-/**
- * 14 faktur asli PT. Nisa Permata Mulia (contoh-data.zip, 07–11 Mei 2024) ditulis sebagai RO
- * lewat StockMovementService jalur yang sama dengan form Penerimaan.
- *
- * Tanggal faktur dan ED digeser sejumlah bulan yang sama, dari Mei 2024 ke bulan berjalan saat
- * seeder dijalankan (Sep 2026 → +28 bulan): ED 12-26 menjadi 04-29, dst. Tanggal terima yang jatuh
- * setelah hari ini dijepit ke hari ini.
- *
- * Idempoten: faktur yang nomornya sudah ada untuk PBF ini dilewati.
- * Obat harus sudah ada di master (sipokat:data-riil:import master-data-obat.xlsx).
- */
 class FakturNpmSeeder extends Seeder
 {
     public const SUPPLIER = PbfJatengSeeder::NPM;
 
-    /** Bulan-tahun asal faktur; offset dihitung ke bulan berjalan. */
     public const ORIGIN = '2024-05';
 
-    /** ED kosong di faktur → tanggal terima + sekian bulan (perlu dikonfirmasi ke fisik kemasan). */
     public const BLANK_ED_MONTHS = 24;
 
-    /**
-     * ASUMSI isi kemasan untuk baris yang di faktur dibeli per BOX padahal master mencatat kemasan
-     * beli STRIP isi 10 (isi box tidak tercetak di faktur). Ubah di sini bila fisiknya berbeda.
-     */
     public const ASSUMED_BOX_SIZE = [
         'MELOXICAM 7,5 MG' => 100,
         'CEFIXIME 200MG DEXA' => 100,
@@ -57,15 +40,10 @@ class FakturNpmSeeder extends Seeder
         'GLIMEPIRIDE 1MG DEXA' => 100,
         'FAXIDEN 20MG' => 100,
         'RHEFICAM 20MG' => 100,
-        // Pil KB: master "STRIP isi 28" dibaca sebagai 1 BOX = 28 strip.
         'ANDALAN PIL KB' => 28,
         "MICROGYNON LIBI 10'S" => 28,
     ];
 
-    /**
-     * Faktur: [no_faktur, tanggal asal d-m-Y, total tercetak (pengaman salin), baris...]
-     * Baris: [nama obat, kemasan di faktur, jumlah kemasan, @harga (sudah PPN), no. batch, ED 'MM-YY' | null]
-     */
     public const INVOICES = [
         ['01955/NPM/5/24', '07-05-2024', 2128900, [
             ['KETOROLAC INJ MEPRO', 'AMP', 100, 1900, 'F4C745', '03-27'],
@@ -240,7 +218,7 @@ class FakturNpmSeeder extends Seeder
     {
         $this->monthOffset = (int) Carbon::parse(self::ORIGIN.'-01')->startOfDay()->diffInMonths(Carbon::today()->startOfMonth());
 
-        $supplier = Supplier::firstOrCreate(['name' => self::SUPPLIER['name']], self::SUPPLIER + ['status' => 'active']); // kode otomatis: NPM
+        $supplier = Supplier::firstOrCreate(['name' => self::SUPPLIER['name']], self::SUPPLIER + ['status' => 'active']);
         $userId = User::query()->orderBy('id')->value('id');
         $units = [];
         foreach (Unit::all() as $u) {
@@ -294,7 +272,6 @@ class FakturNpmSeeder extends Seeder
                 ]);
 
                 foreach ($lines as [$name, $packAlias, $packQty, $packPrice, $batch, $ed]) {
-                    /** @var Medicine $m */
                     $m = $medicines[Medicine::normalizeName($name)];
                     $pack = $units[strtolower($packAlias)] ?? null;
                     if (! $pack) {
@@ -330,7 +307,6 @@ class FakturNpmSeeder extends Seeder
         $this->command?->info("FakturNpmSeeder: {$written} faktur ditulis, {$skipped} dilewati (sudah ada); geser +{$this->monthOffset} bulan.");
     }
 
-    /** Isi kemasan per baris: sama dengan master bila kemasannya sama; satuan jual → 1; selain itu ASSUMED_BOX_SIZE. */
     protected function packSize(Medicine $m, Unit $pack): int
     {
         if ((int) $pack->id === (int) $m->pack_unit_id) {
@@ -346,7 +322,6 @@ class FakturNpmSeeder extends Seeder
         throw new \RuntimeException("Isi kemasan {$pack->name} untuk {$m->name} tidak diketahui tambahkan ke ASSUMED_BOX_SIZE.");
     }
 
-    /** 'MM-YY' digeser sejumlah bulan yang sama dengan faktur; kosong → tanggal terima + BLANK_ED_MONTHS. */
     protected function expiredDate(?string $ed, Carbon $receiveDate): Carbon
     {
         if (! $ed) {

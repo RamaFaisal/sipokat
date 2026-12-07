@@ -1,9 +1,3 @@
-{{--
-    Kotak pencarian tabel laporan.
-
-    Menyaring baris yang terlihat, bukan isi laporannya: ringkasan dan ekspor tetap seluruh baris
-    periode yang dipilih. Yang menentukan isi laporan adalah filter di atas.
---}}
 <div class="mb-4 flex flex-wrap items-center gap-3">
     <div class="w-full max-w-xs">
         <x-filament::input.wrapper prefix-icon="heroicon-m-magnifying-glass">

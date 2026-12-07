@@ -6,17 +6,6 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-/**
- * Penjualan ramping + stok per lapisan (rencana-revisi-2026-09 Bagian 4 form & Bagian 5, tahap E4).
- *
- * - orders: status & no_payment dihapus (S1, S2); order_items: discount & total dihapus (S3, D3).
- * - medicine_stock_opname_items: menyebut lapisan yang dikoreksi (layer_stock_id) atau batch+ED
- *   baru (F3, Q3).
- * - F6: seluruh baris C lama diatribusikan ke lapisan secara FEFO (urut ED naik, lapisan tanpa ED
- *   paling dulu), dipecah bila melintasi dua lapisan.
- *
- * down() sengaja kosong pemulihan lewat backup DB.
- */
 return new class extends Migration
 {
     public function up(): void
@@ -29,7 +18,7 @@ return new class extends Migration
         });
 
         Schema::table('order_items', function (Blueprint $table) {
-            $table->dropColumn('total'); // discount sudah dihapus migration 2026_05_10
+            $table->dropColumn('total');
         });
 
         Schema::table('medicine_stock_opname_items', function (Blueprint $table) {
@@ -39,7 +28,6 @@ return new class extends Migration
             $table->date('expired_date')->nullable()->after('batch_number');
         });
 
-        // F6: atribusi FEFO untuk baris C lama, lalu segarkan status stok (kini berbasis stok tersedia, B4).
         $service = app(StockMovementService::class);
         $medicineIds = DB::table('medicine_stocks')->distinct()->pluck('medicine_id');
         foreach ($medicineIds as $medicineId) {
@@ -50,6 +38,5 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Sengaja kosong lihat docblock.
     }
 };

@@ -6,10 +6,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-/**
- * Baris PO. qty dan price selalu dalam satuan jual obat; pack_* adalah jejak input
- * dalam kemasan (rencana-revisi-2026-09 P4).
- */
 class PurchaseOrderItem extends Model
 {
     use SoftDeletes;

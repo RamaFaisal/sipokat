@@ -22,13 +22,8 @@ class CreateOrder extends CreateRecord
         return $data;
     }
 
-    /**
-     * Item baru tersimpan setelah handleRecordCreation (saveRelationships), jadi kartu stok
-     * ditulis di sini masih di dalam transaksi Filament: gagal alokasi = seluruhnya batal.
-     */
     protected function afterCreate(): void
     {
-        /** @var Order $order */
         $order = $this->record;
 
         try {

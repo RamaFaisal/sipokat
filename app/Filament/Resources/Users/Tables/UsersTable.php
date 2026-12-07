@@ -33,7 +33,6 @@ class UsersTable
                     ),
             ])
             ->filters([
-                //
             ])
             ->recordActions([
                 EditAction::make(),

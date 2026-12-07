@@ -1,16 +1,5 @@
 <?php
 
-/*
-|--------------------------------------------------------------------------
-| Tes StockMovementService
-|--------------------------------------------------------------------------
-|
-| Service ini memindahkan penulisan kartu stok keluar dari kelas halaman
-| Filament, supaya alokasi FEFO nanti hanya perlu ditulis sekali (CLAUDE.md
-| Section 13, Tahap 3) dan sisi tulis bisa diuji tanpa Livewire.
-|
-*/
-
 use App\Models\MedicineStock;
 use App\Services\StockMovementService;
 use Illuminate\Support\Carbon;
@@ -22,10 +11,6 @@ beforeEach(function () {
 
     $this->service = app(StockMovementService::class);
 });
-
-// ---------------------------------------------------------------------------
-// Penerimaan
-// ---------------------------------------------------------------------------
 
 it('menulis entri debit untuk penerimaan', function () {
     $medicine = makeMedicine();
@@ -55,9 +40,6 @@ it('mencantumkan nomor PO pada keterangan penerimaan', function () {
 });
 
 it('tetap menulis stok untuk penerimaan tanpa PO', function () {
-    // Perilaku lama memanggil $receiveOrder->purchaseOrder->po_number tanpa
-    // memeriksa null, padahal purchase_order_id boleh kosong dan form RO
-    // tidak mewajibkannya. Lihat CLAUDE.md Section 13.6.
     $medicine = makeMedicine();
     $receiveOrder = makeReceiveOrder($medicine, 75);
 
@@ -79,10 +61,6 @@ it('melaporkan obat yang terdampak penerimaan', function () {
 
     expect($affected)->toBe([$medicine->id]);
 });
-
-// ---------------------------------------------------------------------------
-// Penjualan
-// ---------------------------------------------------------------------------
 
 it('menulis entri kredit untuk penjualan', function () {
     $medicine = makeMedicine();
@@ -125,10 +103,6 @@ it('melaporkan obat yang terdampak pembatalan penjualan', function () {
     expect($affected)->toBe([$medicine->id]);
 });
 
-// ---------------------------------------------------------------------------
-// Validasi ketersediaan
-// ---------------------------------------------------------------------------
-
 it('menolak penjualan yang melebihi stok tersedia', function () {
     $medicine = makeMedicine();
     receiveInto($medicine, 10);
@@ -148,10 +122,6 @@ it('meloloskan penjualan tepat sebesar stok tersedia', function () {
 
     expect($medicine->currentStock())->toBe(10);
 });
-
-// ---------------------------------------------------------------------------
-// Status stok
-// ---------------------------------------------------------------------------
 
 it('memperbarui status stok obat yang terdampak', function () {
     $medicine = makeMedicine(['min_stock' => 20]);

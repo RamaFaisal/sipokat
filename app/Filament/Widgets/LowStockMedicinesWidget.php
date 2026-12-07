@@ -12,14 +12,6 @@ use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
 use Illuminate\Database\Eloquent\Builder;
 
-/**
- * Stok seluruh obat aktif, yang paling sedikit di paling atas (K5).
- *
- * Pengurutan memakai kolom SQL `stok_tersedia` dari `Medicine::scopeWithAvailableStock()`, bukan
- * `StockCardService::availableStock()` per baris. Selain jauh lebih murah, ini juga menghapus
- * `orderByRaw("FIELD(...)")` yang khusus MySQL dan mengurutkan menurut tiga ember status, bukan
- * menurut sisa stok yang sebenarnya.
- */
 class LowStockMedicinesWidget extends BaseWidget
 {
     use HasWidgetShield;
@@ -28,7 +20,6 @@ class LowStockMedicinesWidget extends BaseWidget
 
     protected int|string|array $columnSpan = 1;
 
-    /** Baris yang ditampilkan. Selebihnya lewat menu Kartu Stok, yang dicapai dari judul widget. */
     private const BARIS = 6;
 
     public function table(Table $table): Table

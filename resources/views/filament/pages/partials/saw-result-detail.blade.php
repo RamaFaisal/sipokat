@@ -1,9 +1,4 @@
 @php
-    /**
-     * @var \Illuminate\Support\Fluent $result  satu baris hasil perhitungan (array, bukan model)
-     * @var \Illuminate\Support\Collection $criteria  kriteria aktif saat dihitung, keyed by code
-     * @var array $columnStats  min/max skor per kriteria dari seluruh alternatif
-     */
     $weights = $criteria->mapWithKeys(fn ($c) => [$c['code'] => (float) $c['weight']]);
     $codes = ['C1', 'C2', 'C3', 'C4'];
 
@@ -13,9 +8,6 @@
         'C3' => ['label' => 'Sisa Kedaluwarsa',  'raw_unit' => 'hari',   'raw_label' => 'Sisa hari ke ED batch terjauh yang bersisa'],
         'C4' => ['label' => 'Harga Pokok',       'raw_unit' => 'Rp',     'raw_label' => 'HPP rata-rata bergerak per satuan jual'],
     ];
-
-    // K10: Min/Max acuan kolom dari seluruh alternatif pada perhitungan yang sama
-    // (skor 0 dikecualikan dari Min), dihitung di service dan diterima lewat $columnStats.
 
     $vBreakdown = [];
     $vTotal = 0;
@@ -33,7 +25,6 @@
 @endphp
 
 <div class="space-y-6 p-1">
-    {{-- Identitas --}}
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div class="p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
             <div class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Tingkat</div>
@@ -54,7 +45,6 @@
         </div>
     </div>
 
-    {{-- Tabel Matriks --}}
     <div>
         <h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-2">Matriks Per Kriteria</h3>
         <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
@@ -143,7 +133,6 @@
         </div>
     </div>
 
-    {{-- Rumus V_i --}}
     <div>
         <h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-2">Perhitungan V<sub>i</sub> Step-by-Step</h3>
         <div class="p-4 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 space-y-3">

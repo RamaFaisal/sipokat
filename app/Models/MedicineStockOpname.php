@@ -28,8 +28,6 @@ class MedicineStockOpname extends Model
 
     protected static function booted(): void
     {
-        // B5: menghapus dokumen menghapus baris kartu stoknya sungguhan, lalu HPP di-replay
-        // dan status stok disegarkan. Gagal (R8) → dokumen tidak jadi dihapus.
         static::deleting(function (MedicineStockOpname $doc) {
             $movement = app(StockMovementService::class);
             $movement->refreshStockStatus($movement->reverseOpname($doc));

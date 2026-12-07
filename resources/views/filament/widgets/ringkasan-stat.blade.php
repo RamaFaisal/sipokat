@@ -1,15 +1,3 @@
-{{--
-    Kartu ringkasan dashboard dengan tata letak yang ditulis sendiri.
-
-    Seluruh pengaturan tampilan ada di satu baris kelas pada div di bawah:
-      - grid-cols-1            : satu kolom di ponsel
-      - md:grid-cols-2         : dua kolom mulai 768px
-      - xl:grid-cols-4         : empat kolom mulai 1280px
-      - gap-8                  : jarak antar kartu (2rem). Ganti ke gap-6 atau gap-10 sesuai selera.
-
-    Tidak ada variabel CSS Filament yang terlibat, jadi mengubah angka di sini cukup dengan
-    `npm run build` dan langsung terlihat.
---}}
 <x-filament-widgets::widget>
     <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         @foreach ($this->kartu() as $kartu)

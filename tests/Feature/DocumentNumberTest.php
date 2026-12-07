@@ -10,10 +10,6 @@ use App\Models\ReceiveOrder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Satu format nomor untuk PO, RO, penjualan, dan opname (K12, K13):
- * PREFIKS + YYYYMMDD + urutan empat digit, tanpa pemisah.
- */
 beforeEach(function () {
     seedMasterFixtures();
 });
@@ -69,16 +65,6 @@ it('tidak terganggu nomor data demo yang berpola lain', function () {
 
     expect(ReceiveOrder::nextNumber())->toBe('RO'.today()->format('Ymd').'0001');
 });
-
-/*
-|--------------------------------------------------------------------------
-| Migrasi penulisan ulang nomor lama
-|--------------------------------------------------------------------------
-|
-| Suite tes selalu bermigrasi dari nol sehingga tidak pernah punya baris berformat lama.
-| Barisnya dibuat manual di sini, lalu migrasinya dijalankan langsung.
-|
-*/
 
 function jalankanMigrasiNomor(): void
 {
@@ -138,12 +124,6 @@ it('aman dijalankan dua kali', function () {
         ->and(DB::table('medicine_stock_opnames')->count())->toBe(1);
 });
 
-/*
-|--------------------------------------------------------------------------
-| Fixture lokal: dokumen dengan nomor yang ditentukan
-|--------------------------------------------------------------------------
-*/
-
 function makeReceiveOrderWithNumber(string $nomor): ReceiveOrder
 {
     static $seq = 0;
@@ -195,7 +175,7 @@ it('menanggalkan ulang nomor penjualan simulasi sesuai tanggal penjualannya', fu
 it('tidak menyentuh penjualan yang diinput lewat form walau tanggalnya mundur', function () {
     $form = Order::create([
         'order_code' => 'ORD-202609210001',
-        'order_date' => '2026-05-17', // dimundurkan kasir; nomor tetap tanggal entri
+        'order_date' => '2026-05-17',
         'grand_total' => 0,
     ]);
 
@@ -235,8 +215,6 @@ function makeSimulatedOrder(string $nomor, string $tanggal): Order
 }
 
 it('tetap mengenali penjualan simulasi walau kalimat catatannya versi lama', function () {
-    // Kalimat catatan pernah berubah (em dash dibersihkan di e4e953a), jadi baris lama
-    // menyimpan teks yang tidak lagi sama dengan konstanta di kode. Penandanya awalan.
     $lama = Order::create([
         'order_code' => 'ORD-202609210001',
         'order_date' => '2026-05-17',

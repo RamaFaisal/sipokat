@@ -8,14 +8,6 @@ use App\Support\BatchBersisa;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
 
-/**
- * Batch yang dibeli dua kali tetap satu tumpukan di rak, jadi tampilannya digabung per **nomor
- * batch**. Yang tidak ikut digabung: kartu stok, karena itu buku besar yang mencatat satu baris
- * per dokumen, dan alokasi FEFO yang tetap menyentuh lapisan aslinya.
- *
- * Pengelompokan memakai nomor batch, bukan tanggal kedaluwarsa: dua batch berbeda bisa kebetulan
- * kedaluwarsa pada bulan yang sama, dan menyatukannya menghapus identitas yang dipakai saat retur.
- */
 beforeEach(function () {
     seedMasterFixtures();
     Gate::before(fn () => true);
@@ -33,7 +25,7 @@ it('menjumlahkan sisa dua penerimaan dengan batch sama menjadi satu baris', func
     $baris = BatchBersisa::query()->get();
 
     expect($baris)->toHaveCount(1)
-        ->and((int) $baris->first()->sisa)->toBe(66)          // (56 - 18) + 28
+        ->and((int) $baris->first()->sisa)->toBe(66)
         ->and((int) $baris->first()->jumlah_lapisan)->toBe(2)
         ->and((float) $baris->first()->nilai)->toBe(66 * (float) FIXTURE_PURCHASE_PRICE);
 });
@@ -55,7 +47,7 @@ it('membuang batch yang sudah habis terjual', function () {
     $obat = makeMedicine();
     receiveInto($obat, 10, today()->addDays(30)->toDateString(), 'B-HABIS');
     receiveInto($obat, 10, today()->addDays(300)->toDateString(), 'B-SISA');
-    sellFrom($obat, 10); // FEFO menghabiskan B-HABIS
+    sellFrom($obat, 10);
 
     $batch = BatchBersisa::query()->get();
 
@@ -64,8 +56,6 @@ it('membuang batch yang sudah habis terjual', function () {
 });
 
 it('menampilkan satu baris per obat di widget kedaluwarsa, memakai ED terdekat', function () {
-    // Kolom widget hanya nama dan sisa hari. Dua batch berbeda dengan ED sama akan tampil sebagai
-    // dua baris yang tidak bisa dibedakan, jadi widget dikelompokkan per obat.
     $obat = makeMedicine(['name' => 'OBAT WIDGET DUA BATCH']);
 
     receiveInto($obat, 40, today()->addDays(50)->toDateString(), 'B-DEKAT');
@@ -89,8 +79,6 @@ it('menampilkan batch kembar sebagai satu baris di laporan kedaluwarsa', functio
     receiveInto($obat, 40, $ed, 'B-LAPORAN');
     receiveInto($obat, 20, $ed, 'B-LAPORAN');
 
-    // Dihitung dari baris laporan, bukan dari jumlah kemunculan teksnya: keluaran Livewire ikut
-    // memuat cuplikan properti `rows`, jadi tiap baris muncul dua kali di HTML.
     $baris = collect(Livewire::test(LaporanKedaluwarsa::class)->assertOk()->get('rows'))
         ->where('batch', 'B-LAPORAN');
 
@@ -105,7 +93,6 @@ it('tetap mencatat dua lapisan terpisah di kartu stok', function () {
     receiveInto($obat, 40, $ed, 'B-LEDGER');
     receiveInto($obat, 20, $ed, 'B-LEDGER');
 
-    // Penggabungan hanya di tampilan; buku besarnya tetap satu baris per dokumen.
     expect(MedicineStock::layers()->where('medicine_id', $obat->id)->where('batch_number', 'B-LEDGER')->count())
         ->toBe(2);
 });
@@ -122,17 +109,10 @@ it('menampilkan satu chip FEFO untuk batch yang dibeli dua kali', function () {
     $halaman->fillForm(['order_date' => today()->toDateString()]
         + firstRow($halaman, 'items', ['medicine_id' => $obat->id, 'qty' => 9, 'price' => FIXTURE_SALE_PRICE]));
 
-    // 9 satuan diambil dari dua lapisan, tetapi kasir melihat satu batch: 9 dari 12.
     expect($halaman->get("data.items.{$kunci}.fefo_batches"))->toBe(['B-CHIP:9']);
 });
 
 it('membungkus pengelompokan sebagai subquery agar lolos ONLY_FULL_GROUP_BY', function () {
-    // Tabel Filament menambahkan `order by medicine_stocks.id` sebagai pemecah seri. Pada MySQL
-    // ber-ONLY_FULL_GROUP_BY itu ditolak bila query-nya GROUP BY biasa, karena `id` bukan kolom
-    // yang dikelompokkan. Membungkusnya sebagai tabel turunan membuat `id` jadi kolom biasa.
-    //
-    // SQLite tidak seketat itu, jadi kesalahan ini tidak akan muncul sebagai galat di suite tes.
-    // Yang dijaga di sini bentuk query-nya, bukan galatnya.
     $sql = BatchBersisa::query()->toSql();
 
     expect($sql)->toContain('from (select')

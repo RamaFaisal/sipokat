@@ -18,10 +18,6 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
 
-/**
- * PO ramping (rencana-revisi-2026-09 §3.3): PBF, tanggal pesan, baris dalam kemasan dengan
- * harga perkiraan. Dibuat setelah ketersediaan dikonfirmasi ke sales (P1).
- */
 class PurchaseOrderForm
 {
     public static function configure(Schema $schema): Schema
@@ -65,9 +61,7 @@ class PurchaseOrderForm
                                     ->searchable()
                                     ->required()
                                     ->live()
-                                    // Jumlah kemasan bawaan 1; ⌈min_stock ÷ isi⌉ hanya untuk PO dari ranking SAW (P5).
                                     ->afterStateUpdated(fn (Set $set, Get $get, $state) => PackLine::applyMedicineDefaults($set, $state ? (int) $state : null, defaultPackQty: 1, get: $get)),
-                                // Dua baris × 3 kolom: Obat · Satuan beli · Jumlah pembelian / Isi per satuan beli · Harga per satuan beli · Subtotal.
                                 PackLine::packUnitSelect()->columnSpan(1),
                                 PackLine::packQtyInput()->columnSpan(1),
                                 PackLine::packSizeInput()->columnSpan(1),
@@ -81,7 +75,6 @@ class PurchaseOrderForm
                             ->mutateRelationshipDataBeforeSaveUsing(fn (array $data) => PackLine::dehydrate($data))
                             ->mutateRelationshipDataBeforeFillUsing(fn (array $data) => PackLine::hydrate($data))
                             ->minItems(1)
-                            // Tambah/hapus baris → hitung ulang perkiraan total (perubahan di dalam baris ditangani PackLine).
                             ->live()
                             ->afterStateUpdated(fn (Get $get, Set $set) => $set('estimated_total', PackLine::estimatedTotal($get('items') ?? []))),
                     ]),
@@ -98,7 +91,6 @@ class PurchaseOrderForm
             ]);
     }
 
-    /** PO{YYYYMMDD}{XXXX}, satu format dengan RO, penjualan, dan opname (D4). */
     public static function generatePONumber(?\DateTimeInterface $date = null): string
     {
         return DocumentNumber::next(PurchaseOrder::CODE_PREFIX, 'purchase_orders', 'po_number', $date);

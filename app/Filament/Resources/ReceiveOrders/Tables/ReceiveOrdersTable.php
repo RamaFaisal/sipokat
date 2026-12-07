@@ -32,7 +32,6 @@ class ReceiveOrdersTable
                 TextColumn::make('invoice_number')
                     ->label('Nomor faktur')
                     ->searchable(),
-                // Kode PBF, bukan nama: nama resminya panjang dan merebut lebar kolom lain.
                 TextColumn::make('supplier.code')
                     ->label('PBF')
                     ->tooltip(fn (ReceiveOrder $record) => $record->supplier?->name)

@@ -17,12 +17,6 @@ use Database\Seeders\SawCriteriaSeeder;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
 
-/**
- * E7: alur lengkap lewat halaman Filament sungguhan (bukan service langsung):
- * obat baru → RO tanpa PO → jual → SAW → "Buat PO" dari ranking → RO per faktur dari PO
- * → jual FEFO lintas batch → opname → SAW ulang. Otorisasi Shield dilewati.
- */
-/** Kunci baris pertama repeater (baris bawaan berkunci uuid, bukan angka). */
 function newOrder(Medicine $obat, int $qty, int $price): \Livewire\Features\SupportTesting\Testable
 {
     $page = Livewire::test(CreateOrder::class);
@@ -45,7 +39,6 @@ it('menjalankan alur obat → RO → jual → SAW → PO dari ranking → RO dar
     $edNear = today()->addMonths(2)->startOfMonth();
     $edFar = today()->addMonths(18)->startOfMonth();
 
-    // 1. Master obat: satuan jual Strip, kemasan beli Box isi 10, min_stock 20.
     Livewire::test(CreateMedicine::class)
         ->fillForm([
             'name' => 'obat alur 500mg',
@@ -62,11 +55,9 @@ it('menjalankan alur obat → RO → jual → SAW → PO dari ranking → RO dar
     $obat = Medicine::where('name', 'OBAT ALUR 500MG')->firstOrFail();
     expect($obat->code)->toMatch('/^OBT\d{4}$/');
 
-    // Pembanding: obat kedua dengan stok melimpah supaya ranking bermakna.
     $lain = makeMedicine(['min_stock' => 10]);
     receiveInto($lain, 100, $edFar->toDateString());
 
-    // 2. RO tanpa PO, faktur PBF: 2 Box @ Rp40.000 → 20 Strip @ Rp4.000, batch B1 (ED dekat).
     $ro1Page = Livewire::test(CreateReceiveOrder::class);
     $ro1Page
         ->fillForm([
@@ -78,7 +69,7 @@ it('menjalankan alur obat → RO → jual → SAW → PO dari ranking → RO dar
             'pack_unit_id' => $this->box->id,
             'pack_size' => 10,
             'pack_qty' => 2,
-            'pack_price' => '40.000', // teks bertopeng seperti yang dikirim browser
+            'pack_price' => '40.000',
             'batch_number' => 'B1',
             'expired_month' => $edNear->format('m-Y'),
         ]))
@@ -91,13 +82,11 @@ it('menjalankan alur obat → RO → jual → SAW → PO dari ranking → RO dar
         ->and($stockCard->physicalStock($obat->id))->toBe(20)
         ->and($stockCard->currentHpp($obat->id))->toBe(4000);
 
-    // Faktur yang sama dari PBF yang sama ditolak (R11).
     Livewire::test(CreateReceiveOrder::class)
         ->fillForm(['supplier_id' => $this->supplier->id, 'invoice_number' => 'F-001', 'receive_date' => today()->toDateString()])
         ->call('create')
         ->assertHasFormErrors(['invoice_number']);
 
-    // 3. Jual 15 Strip: harga di bawah HPP ditolak, lalu berhasil dengan harga ≥ HPP.
     $rejected = newOrder($obat, 15, 3000);
     $rejected->assertHasFormErrors(['items.'.firstRowKey($rejected, 'items').'.price']);
 
@@ -107,12 +96,10 @@ it('menjalankan alur obat → RO → jual → SAW → PO dari ranking → RO dar
         ->and($stockCard->availableStock($obat->id))->toBe(5)
         ->and((int) Order::first()->grand_total)->toBe(90000);
 
-    // 4. SAW: obat alur (rasio 5/20 = 0,25, permintaan 15, ED dekat) di tingkat 1 dari 2 alternatif.
     $saw = Livewire::test(SawCalculationPage::class)
         ->callAction('recalculate')
         ->assertHasNoErrors();
 
-    // Peringkat dihitung langsung (tanpa snapshot) baca hasilnya dari service.
     $calc = sawRun(app(\App\Services\SawCalculationService::class));
     $result = $calc->results->firstWhere('medicine_id', $obat->id);
     expect($calc->total_alternatives)->toBe(2)
@@ -121,7 +108,6 @@ it('menjalankan alur obat → RO → jual → SAW → PO dari ranking → RO dar
         ->and((float) $result->c1_raw)->toBe(0.25)
         ->and((int) $result->c4_raw)->toBe(4000);
 
-    // 5. "Buat PO" dari ranking: jumlah bawaan ⌈20 ÷ 10⌉ = 2 Box, harga perkiraan = harga beli terakhir.
     $saw->callTableBulkAction('create_po', [(string) $obat->id], data: [
         'supplier_id' => $this->supplier->id,
         'po_date' => today()->toDateString(),
@@ -134,7 +120,6 @@ it('menjalankan alur obat → RO → jual → SAW → PO dari ranking → RO dar
         ->and($poItem->qty)->toBe(20)
         ->and((int) $poItem->price)->toBe(4000);
 
-    // 6. RO dari PO: centang item PO → baris terisi otomatis; lengkapi batch B2 (ED jauh) @ Rp45.000/Box.
     $ro2 = Livewire::test(CreateReceiveOrder::class)
         ->fillForm([
             'purchase_order_id' => $po->id,
@@ -147,7 +132,6 @@ it('menjalankan alur obat → RO → jual → SAW → PO dari ranking → RO dar
     $key = array_key_first($rows);
     expect((int) $rows[$key]['pack_qty'])->toBe(2)->and((int) $rows[$key]['pack_size'])->toBe(10)->and($rows[$key]['subtotal'])->toBe('80.000');
 
-    // Melebihi sisa PO ditolak (Q6).
     $ro2->fillForm(["items.{$key}.pack_qty" => 3, "items.{$key}.batch_number" => 'B2', "items.{$key}.expired_month" => $edFar->format('m-Y')])
         ->call('create')
         ->assertHasFormErrors(["items.{$key}.pack_qty"]);
@@ -159,18 +143,14 @@ it('menjalankan alur obat → RO → jual → SAW → PO dari ranking → RO dar
     $po->refresh();
     expect($po->status_receive_order)->toBe(PurchaseOrder::STATUS_RECEIVED)
         ->and($stockCard->physicalStock($obat->id))->toBe(25)
-    // HPP: (5×4.000 + 20×4.500) ÷ 25 = 4.400
         ->and($stockCard->currentHpp($obat->id))->toBe(4400);
 
-    // 7. Jual 22 → FEFO: 5 dari B1 (ED dekat) + 17 dari B2; permintaan qty > tersedia ditolak.
     $tooMany = newOrder($obat, 26, 6000);
     $tooMany->assertHasFormErrors(['items.'.firstRowKey($tooMany, 'items').'.qty']);
 
-    // Sebelum simpan, baris sudah menampilkan subtotal dan chip batch FEFO (B1 lalu B2), tanpa bisa dipilih.
     $salePage = Livewire::test(CreateOrder::class);
     $saleKey = firstRowKey($salePage, 'items');
     $salePage->fillForm(['order_date' => today()->toDateString()] + firstRow($salePage, 'items', ['medicine_id' => $obat->id, 'qty' => 22, 'price' => 6000]));
-    // Chip dikenali dari nomor batch, bukan id lapisan: batch yang dibeli dua kali tampil satu chip.
     expect($salePage->get("data.items.{$saleKey}.subtotal"))->toBe('132.000')
         ->and($salePage->get("data.items.{$saleKey}.fefo_batches"))->toBe(['B1:5', 'B2:17']);
     $salePage->call('create')->assertHasNoFormErrors();
@@ -182,7 +162,6 @@ it('menjalankan alur obat → RO → jual → SAW → PO dari ranking → RO dar
         ->and($consumptions['B2']->qty)->toBe(17)
         ->and($stockCard->availableStock($obat->id))->toBe(3);
 
-    // 8. Opname: B1 habis (tidak muncul), B2 sistem 3 → fisik 1 → penyesuaian C 2 pada lapisan B2.
     $opname = Livewire::test(CreateMedicineStockOpname::class);
     $opname->fillForm(['opname_date' => today()->toDateString()] + firstRow($opname, 'lines', ['medicine_id' => $obat->id]));
     $lines = $opname->get('data.lines');
@@ -192,7 +171,6 @@ it('menjalankan alur obat → RO → jual → SAW → PO dari ranking → RO dar
     $lk = array_key_first($layers);
     expect($layers[$lk]['batch_label'])->toBe('B2')->and((int) $layers[$lk]['system_qty'])->toBe(3);
 
-    // Selisih tanpa keterangan ditolak; dengan keterangan tersimpan sampai ke deskripsi kartu stok.
     $opname->fillForm(["lines.{$lineKey}.layers.{$lk}.physical_qty" => 1])->call('create')->assertHasFormErrors(["lines.{$lineKey}.layers.{$lk}.note"]);
     $opname->fillForm(["lines.{$lineKey}.layers.{$lk}.note" => 'Rusak'])
         ->call('create')
@@ -204,8 +182,6 @@ it('menjalankan alur obat → RO → jual → SAW → PO dari ranking → RO dar
         ->and(MedicineStock::where('type_account', 'C')->whereNotNull('medicine_stock_opname_id')->value('description'))->toContain('Rusak')
         ->and(\App\Models\MedicineStockOpnameItem::first()->note)->toBe('Rusak');
 
-    // 9. SAW ulang: PO sudah lengkap → tidak ada PO terbuka; obat alur tetap tingkat 1,
-    // C3 = ED batch B2 (terjauh yang bersisa), permintaan 37/30 hari.
     Livewire::test(SawCalculationPage::class)->callAction('recalculate')->assertHasNoErrors();
     $calc2 = sawRun(app(\App\Services\SawCalculationService::class));
     $r2 = $calc2->results->firstWhere('medicine_id', $obat->id);
@@ -226,14 +202,12 @@ it('membalik penjualan dan menolak hapus RO yang batch-nya sudah terpakai, lewat
     $order = Order::firstOrFail();
     expect($stockCard->availableStock($obat->id))->toBe(18);
 
-    // RO yang lapisannya sudah dikonsumsi tidak boleh dihapus (R8/B5) RO tetap ada, stok tetap.
     Livewire::test(\App\Filament\Resources\ReceiveOrders\Pages\ListReceiveOrders::class)
         ->callTableAction('delete', $ro)
         ->assertNotified();
     expect(ReceiveOrder::whereKey($ro->id)->exists())->toBeTrue()
         ->and($stockCard->availableStock($obat->id))->toBe(18);
 
-    // Hapus penjualan → baris C hilang sungguhan, stok kembali ke batch asal.
     Livewire::test(\App\Filament\Resources\Orders\Pages\ListOrders::class)
         ->callTableAction('delete', $order)
         ->assertHasNoTableActionErrors();
@@ -241,7 +215,6 @@ it('membalik penjualan dan menolak hapus RO yang batch-nya sudah terpakai, lewat
         ->and(MedicineStock::where('type_account', 'C')->count())->toBe(0)
         ->and($stockCard->availableStock($obat->id))->toBe(30);
 
-    // Sekarang RO boleh dihapus → lapisan D ikut hilang, stok 0.
     Livewire::test(\App\Filament\Resources\ReceiveOrders\Pages\ListReceiveOrders::class)
         ->callTableAction('delete', $ro)
         ->assertHasNoTableActionErrors();
@@ -273,14 +246,13 @@ it('merender kartu stok, laporan rekap/moving, dan cetak RO dengan data berlapis
         ->assertHasNoErrors()
         ->assertSee($obat->name);
 
-    // Cetak RO: PDF terender (modal Filament tidak bisa diuji headless, jadi panggil pembuat PDF-nya langsung).
     $pdf = (new \App\Filament\Resources\ReceiveOrders\Tables\ReceiveOrdersTable)->previewProgressReportPdf($ro);
     expect($pdf->getContent())->toStartWith('%PDF');
 });
 
 it('menampilkan perkiraan total PO dari subtotal baris, ikut berubah saat baris ditambah', function () {
     $obat = makeMedicine(['pack_unit_id' => $this->box->id, 'pack_size' => 10, 'min_stock' => 20]);
-    receiveInto($obat, 20, today()->addYear()->toDateString()); // harga terakhir 5.000/strip → 50.000/box
+    receiveInto($obat, 20, today()->addYear()->toDateString());
 
     $page = Livewire::test(\App\Filament\Resources\PurchaseOrders\Pages\CreatePurchaseOrder::class);
     $page->fillForm(['supplier_id' => $this->supplier->id] + firstRow($page, 'items', ['medicine_id' => $obat->id]));

@@ -17,16 +17,6 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Collection;
 
-/**
- * Penjualan tidak bisa diedit (S6): halaman ini hanya menampilkan, dengan aksi hapus.
- *
- * Memakai infolist sendiri, bukan skema form dalam mode nonaktif. Form penjualan memuat medan
- * bantu yang tidak disimpan (`subtotal`, `fefo_batches`, `grand_total_display` semuanya
- * `dehydrated(false)`), sehingga halaman lihat yang menumpang form itu selalu menampilkannya kosong.
- *
- * Kolom Batch di sini diisi dari **alokasi yang sesungguhnya terjadi**, yaitu baris C kartu stok yang
- * menunjuk lapisannya, bukan dari pratinjau FEFO yang dihitung ulang atas stok hari ini.
- */
 class ViewOrder extends ViewRecord implements HasForms, HasTable
 {
     use InteractsWithTable;
@@ -37,7 +27,6 @@ class ViewOrder extends ViewRecord implements HasForms, HasTable
 
     protected string $view = 'filament.pages.order-detail';
 
-    /** Baris C penjualan ini, dikelompokkan per obat; dibaca sekali untuk seluruh tabel. */
     protected ?Collection $alokasi = null;
 
     protected function getHeaderActions(): array
@@ -118,7 +107,6 @@ class ViewOrder extends ViewRecord implements HasForms, HasTable
             ->paginated(false);
     }
 
-    /** "B-001 (ED Sep 2026) 5 · B-002 (ED Nov 2026) 3" satu penjualan bisa terpecah ke beberapa lapisan. */
     protected function batchLabel(int $medicineId): ?string
     {
         $baris = $this->alokasiPerObat()->get($medicineId);
@@ -138,7 +126,6 @@ class ViewOrder extends ViewRecord implements HasForms, HasTable
             ->implode(' · ');
     }
 
-    /** @return Collection<int, Collection<int, MedicineStock>> */
     protected function alokasiPerObat(): Collection
     {
         return $this->alokasi ??= MedicineStock::query()

@@ -45,7 +45,6 @@
         </div>
 
 
-        {{-- Data Table --}}
         <div class="w-full overflow-x-auto">
 
             <table class="min-w-full w-full divide-y divide-gray-200 dark:divide-gray-700">

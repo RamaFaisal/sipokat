@@ -10,11 +10,6 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Filament\Support\Exceptions\Halt;
 
-/**
- * Edit RO = faktur revisi (R10). Batch/ED/harga selalu boleh diubah; jumlah dan penghapusan
- * baris dibatasi sisa lapisan (R8) dilakukan di afterSave dalam transaksi Filament,
- * jadi pelanggaran membatalkan seluruh perubahan.
- */
 class EditReceiveOrder extends EditRecord
 {
     protected static string $resource = ReceiveOrderResource::class;
@@ -37,7 +32,6 @@ class EditReceiveOrder extends EditRecord
 
     protected function afterSave(): void
     {
-        /** @var ReceiveOrder $receiveOrder */
         $receiveOrder = $this->record->fresh();
 
         try {

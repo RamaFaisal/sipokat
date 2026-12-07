@@ -42,9 +42,9 @@
 
 | Peran | Email | Dipakai untuk |
 |---|---|---|
-| Admin | `adminsipokat@gmail.com` | Seluruh skenario kecuali yang menguji pembatasan akses |
-| Petugas Apotek | `staffsipokat@gmail.com` | Skenario 1b (akses master hanya baca) |
-| Pemilik Apotek | `manajersipokat@gmail.com` | Skenario 1c (seluruhnya baca-saja) |
+| Admin | `admin@sipokat.com` | Seluruh skenario kecuali yang menguji pembatasan akses |
+| Petugas Apotek | `sitirahmawati@sipokat.com` | Skenario 1b (akses master hanya baca) |
+| Pemilik Apotek | `hendrawijaya@sipokat.com` | Skenario 1c (seluruhnya baca-saja) |
 
 Catatan: ada akun keempat `test12@gmail.com` (nama "Anita", peran petugas) yang kelihatannya sisa
 pengujian. Hapus atau ganti namanya sebelum mengambil Gambar 4.x yang memuat daftar pengguna, dan
@@ -98,8 +98,9 @@ Tambahan hak akses (tidak wajib jadi gambar, tapi mengisi Tabel 4.21):
 
 | Langkah | Diharapkan |
 |---|---|
-| 1b. Masuk sebagai `staffsipokat@gmail.com`, buka menu Obat | Daftar tampil, tombol Tambah/Ubah/Hapus tidak ada |
-| 1c. Masuk sebagai `manajersipokat@gmail.com`, buka menu Penjualan | Daftar tampil, tanpa tombol tulis apa pun |
+| 1b. Masuk sebagai `sitirahmawati@sipokat.com`, buka menu Obat | Daftar tampil, tombol Tambah/Ubah/Hapus tidak ada |
+| 1c. Masuk sebagai `hendrawijaya@sipokat.com` | Menu hanya Dasbor, Laporan, Kartu Stok Obat, Kriteria SAW, dan Hitung Prioritas Restock; menu Penjualan, Pembelian, Stok Opname, Master Data, dan Pengaturan tidak ada; tanpa tombol tulis apa pun |
+| 1d. Masuk sebagai `sitirahmawati@sipokat.com`, cari menu Laporan | Menu Laporan, Pengaturan, dan Manajemen Pengguna tidak ada (use case "Lihat Laporan Inventory" hanya Admin dan Pemilik) |
 
 ### Skenario 2 Kelola data obat (F-02) → Gambar 4.12
 

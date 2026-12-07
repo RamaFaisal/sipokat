@@ -8,20 +8,8 @@ use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/**
- * Penulis Excel ringkas untuk laporan baru (K7).
- *
- * Dua laporan lama punya penulisnya sendiri yang menata banyak blok ringkasan; empat laporan baru
- * bentuknya sederhana (judul, periode, satu tabel), jadi cukup satu penulis bersama daripada
- * menyalin seratus baris penataan ke tiap laporan.
- */
 class LaporanExcel
 {
-    /**
-     * @param  array<int, string>  $header
-     * @param  iterable<int, array<int, string|int|float|null>>  $baris
-     * @param  array<string, string>  $ringkasan  angka ringkas yang dicetak di atas tabel
-     */
     public static function unduh(
         string $judul,
         string $periode,
@@ -43,7 +31,6 @@ class LaporanExcel
         $sheet->setCellValue('A2', 'Apotek Anugrah Husada - '.$periode);
         $sheet->mergeCells("A2:{$kolomTerakhir}2");
 
-        // Ringkasan dicetak di atas tabel, sejajar dengan laporan Rekap dan Fast/Slow Moving.
         $barisJudulTabel = 4;
         foreach ($ringkasan as $label => $nilai) {
             $sheet->setCellValue('A'.$barisJudulTabel, $label);

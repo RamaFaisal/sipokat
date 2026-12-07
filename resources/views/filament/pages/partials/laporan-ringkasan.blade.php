@@ -1,10 +1,3 @@
-{{--
-    Kartu ringkasan laporan.
-
-    Isinya datang dari `ringkasan()` milik halaman (trait LaporanSeragam), jadi angka yang tampil di
-    layar sama persis dengan yang tercetak di Excel dan PDF. Bentuk kartunya mengikuti blok ringkasan
-    di laporan Rekap dan Fast/Slow Moving.
---}}
 @if (! empty($ringkasan))
     <x-filament::section>
         <x-slot name="heading">Ringkasan</x-slot>

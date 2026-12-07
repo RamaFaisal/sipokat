@@ -13,15 +13,6 @@ use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
 use Illuminate\Support\Collection;
 
-/**
- * Peringkat prioritas restock, seluruh obat yang masuk perhitungan (K5).
- *
- * Dihitung langsung saat dashboard dibuka (2026-09-27), memakai `calculateCached()` sehingga
- * pembukaan berulang tidak mengulang 4 + 5N query.
- *
- * Tabelnya berbasis array (`records()`), bukan query Eloquent: seluruh peringkat dimuat sekaligus
- * dan digulir di dalam kartu, tanpa halaman maupun kotak pencarian.
- */
 class SawTop10RestockWidget extends BaseWidget
 {
     use HasWidgetShield;
@@ -30,10 +21,8 @@ class SawTop10RestockWidget extends BaseWidget
 
     protected int|string|array $columnSpan = 1;
 
-    /** Baris yang ditampilkan. Peringkat selengkapnya di halaman SPK, dicapai dari judul widget. */
     private const BARIS = 6;
 
-    /** @var array<string, mixed>|null */
     protected ?array $hasil = null;
 
     public function table(Table $table): Table
@@ -41,8 +30,6 @@ class SawTop10RestockWidget extends BaseWidget
         return $table
             ->heading(TautanWidget::judul('Prioritas Restock (SAW)', SawCalculation::canAccess() ? SawCalculation::getUrl() : null))
             ->description(fn (): string => $this->keterangan())
-            // Baris diambil di dalam closure, bukan sebelum tabel dibangun: objek tabel di-cache
-            // Filament, sehingga baris yang dihitung di luar closure akan membeku pada render pertama.
             ->records(fn (): Collection => collect(array_slice($this->hasil()['rows'], 0, self::BARIS)))
             ->recordUrl(fn ($record): ?string => MedicineStockDetail::canAccess()
                 ? MedicineStockDetail::getUrl(['record' => $record['medicine_id']])
@@ -66,7 +53,6 @@ class SawTop10RestockWidget extends BaseWidget
             ]);
     }
 
-    /** Hasil SAW untuk render ini; dihitung sekali lalu dipakai ulang dalam satu permintaan. */
     protected function hasil(): array
     {
         try {

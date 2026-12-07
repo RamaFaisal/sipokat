@@ -93,7 +93,6 @@ class LaporanMoving extends Page implements HasSchemas
                             ->minValue(5)
                             ->maxValue(100)
                             ->required()
-                            // Menunggu fokus lepas supaya tidak menghitung ulang tiap ketikan angka.
                             ->live(onBlur: true)
                             ->afterStateUpdated(fn () => $this->generate())
                             ->helperText('Jumlah obat tertinggi di tiap kategori (fast / slow / dead stock).'),
@@ -132,11 +131,8 @@ class LaporanMoving extends Page implements HasSchemas
         $end = Carbon::parse($data['period_end'])->endOfDay();
         $topN = (int) $data['top_n'];
 
-        // Carbon 3 mengembalikan pecahan kalau salah satu sisi berjam (endOfDay()); dibulatkan ke
-        // hari lewat startOfDay() dulu di kedua sisi, sama seperti SawCalculationService::getMonthlyDemand().
         $days = max(1, (int) $start->copy()->startOfDay()->diffInDays($end->copy()->startOfDay()) + 1);
 
-        // Aggregate semua medicines aktif dengan penjualan dalam periode
         $salesAgg = OrderItem::query()
             ->whereHas('order', fn ($q) => $q
                 ->whereDate('order_date', '>=', $start->toDateString())->whereDate('order_date', '<=', $end->toDateString()))
@@ -166,7 +162,7 @@ class LaporanMoving extends Page implements HasSchemas
                 'name' => $m->name,
                 'category' => $m->category?->name ?? '-',
                 'unit' => $m->unit?->alias ?? $m->unit?->name ?? '-',
-                'current_stock' => $m->availableStock(), // B4: stok tersedia (belum kedaluwarsa)
+                'current_stock' => $m->availableStock(),
                 'total_qty' => $totalQty,
                 'monthly_avg' => $monthlyAvg,
                 'total_value' => (float) ($sale->total_value ?? 0),
@@ -174,14 +170,12 @@ class LaporanMoving extends Page implements HasSchemas
             ];
         });
 
-        // Fast moving: top N by monthly_avg (descending) yang punya transaksi
         $this->fastMoving = $rows
             ->where('total_qty', '>', 0)
             ->sortByDesc('monthly_avg')
             ->take($topN)
             ->values();
 
-        // Slow moving: yang ada transaksi tapi sedikit (≤ 20/bln per Tabel 3.6 PDF = score 1)
         $this->slowMoving = $rows
             ->where('total_qty', '>', 0)
             ->filter(fn ($r) => $r['monthly_avg'] < 20)
@@ -189,7 +183,6 @@ class LaporanMoving extends Page implements HasSchemas
             ->take($topN)
             ->values();
 
-        // Dead stock: tidak ada transaksi sama sekali dalam periode
         $this->deadStock = $rows
             ->where('total_qty', 0)
             ->sortByDesc('current_stock')

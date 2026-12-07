@@ -159,9 +159,6 @@ class LaporanRekap extends Page implements HasSchemas
                 ->select(
                     'medicine_id',
                     DB::raw('SUM(qty) as total_qty'),
-                    // Nilai dari pack_qty x pack_price (harga faktur), bukan qty x price: isi kemasan
-                    // yang tidak habis dibagi membuat price (2 desimal) meleset dari nomor faktur
-                    // asli. Baris lama tanpa pack_price dihitung balik dari price.
                     DB::raw('SUM(pack_qty * COALESCE(pack_price, ROUND(price * pack_size))) as total_value'),
                     DB::raw('COUNT(DISTINCT receive_order_id) as transaksi'),
                 )
@@ -204,8 +201,6 @@ class LaporanRekap extends Page implements HasSchemas
             ];
         })
             ->filter()
-            // Pada "Pembelian Saja" seluruh nilai jual nol, jadi mengurutkannya dengan nilai jual
-            // membuat urutan baris praktis acak. Urutan mengikuti sisi yang sedang diminta.
             ->sortByDesc($tipe === 'pembelian' ? 'beli_nilai' : 'jual_nilai')
             ->values();
 
@@ -222,13 +217,6 @@ class LaporanRekap extends Page implements HasSchemas
         ]);
     }
 
-    /**
-     * Tipe laporan yang sedang dipilih.
-     *
-     * Dibaca dari `$summary`, bukan dari `$data`, supaya kolom yang tampil selalu cocok dengan angka
-     * yang sudah dihitung. Kalau diambil dari form, mengubah tipe tanpa menghitung ulang akan
-     * menyembunyikan kolom yang isinya masih ada.
-     */
     public function tipeLaporan(): string
     {
         return (string) ($this->summary['tipe'] ?? 'keduanya');
@@ -244,7 +232,6 @@ class LaporanRekap extends Page implements HasSchemas
         return $this->tipeLaporan() !== 'pembelian';
     }
 
-    /** Margin hanya berarti bila kedua sisi ikut dihitung. */
     public function tampilMargin(): bool
     {
         return $this->tipeLaporan() === 'keduanya';
@@ -278,21 +265,11 @@ class LaporanRekap extends Page implements HasSchemas
         );
     }
 
-    /** @return array<int, string> */
     public function kolomPencarian(): array
     {
         return ['code', 'name', 'category'];
     }
 
-    /**
-     * Susunan kolom ekspor menurut tipe laporan.
-     *
-     * Tiap kolom membawa judul, cara mengambil nilainya dari satu baris, dan angka barisnya di
-     * baris TOTAL. Dulu sepuluh kolom ditulis tetap, sehingga "Penjualan Saja" tetap menghasilkan
-     * tiga kolom pembelian berisi nol.
-     *
-     * @return array<int, array{judul: string, nilai: callable, total: int|float|null, uang?: bool}>
-     */
     private function kolomEkspor(): array
     {
         $kolom = [
@@ -333,7 +310,6 @@ class LaporanRekap extends Page implements HasSchemas
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Rekap Penjualan & Pembelian');
 
-        // Header info
         $sheet->setCellValue('A1', 'LAPORAN REKAP PENJUALAN & PEMBELIAN');
         $sheet->mergeCells("A1:{$kolomTerakhir}1");
         $sheet->getStyle('A1')->applyFromArray([
@@ -344,7 +320,6 @@ class LaporanRekap extends Page implements HasSchemas
         $sheet->mergeCells("A2:{$kolomTerakhir}2");
         $sheet->getStyle('A2')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
-        // Column headers
         $sheet->fromArray(array_column($kolom, 'judul'), null, 'A4');
         $sheet->getStyle("A4:{$kolomTerakhir}4")->applyFromArray([
             'font' => ['bold' => true, 'color' => ['argb' => 'FFFFFFFF']],
@@ -353,7 +328,6 @@ class LaporanRekap extends Page implements HasSchemas
             'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
         ]);
 
-        // Data rows
         $row = 5;
         foreach ($this->rows as $r) {
             foreach ($kolom as $i => $definisi) {
@@ -362,7 +336,6 @@ class LaporanRekap extends Page implements HasSchemas
             $row++;
         }
 
-        // Total row
         $sheet->setCellValue("A{$row}", 'TOTAL');
         $sheet->mergeCells("A{$row}:C{$row}");
         foreach ($kolom as $i => $definisi) {
@@ -376,7 +349,6 @@ class LaporanRekap extends Page implements HasSchemas
             'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
         ]);
 
-        // Borders all
         $sheet->getStyle("A4:{$kolomTerakhir}{$row}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
 
         foreach ($kolom as $i => $definisi) {

@@ -1,11 +1,3 @@
-{{--
-    Cetakan PDF bersama untuk laporan bertabel tunggal (akan kedaluwarsa, rekap stok per obat,
-    pembelian per PBF, hasil stok opname).
-
-    Dua laporan pertama (Rekap dan Fast/Slow Moving) punya cetakannya sendiri karena susunannya
-    berbeda: beberapa blok ringkasan dan dua tabel. Yang di sini bentuknya seragam, jadi cukup satu
-    berkas: judul, periode, ringkasan, satu tabel.
---}}
 <!DOCTYPE html>
 <html lang="id">
 <head>

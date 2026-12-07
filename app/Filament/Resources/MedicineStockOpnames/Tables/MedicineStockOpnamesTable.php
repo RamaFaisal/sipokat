@@ -28,10 +28,8 @@ class MedicineStockOpnamesTable
                     ->searchable(),
             ])
             ->filters([
-                //
             ])
             ->recordActions([
-                //
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

@@ -12,23 +12,6 @@ use App\Services\StockMovementService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 
-/**
- * Simulasi penjualan sederhana (rencana-sidang-2026-10 §3 A2/A3) supaya menu Penjualan
- * tidak kosong dan kriteria SAW C2 (permintaan) tidak nol untuk seluruh obat. Tiap obat
- * dijual 15–45% dari stok tersedianya, dipecah 1–3 transaksi tersebar antara penerimaan
- * pertama dan hari ini, memakai `StockMovementService::recordSale()` (bukan tulis ledger
- * langsung) supaya FEFO dan HPP tetap konsisten dengan alur form. Harga = HPP × 1,25
- * dibulatkan ke atas ke ratusan terdekat, seperti apotek membulatkan harga eceran dan tetap
- * memenuhi aturan harga ≥ HPP (S1).
- *
- * Sejak 2026-09-28 baris yang dibuat seeder ini **tidak diberi penanda apa pun di data**
- * (catatan dikosongkan seperti penjualan tanpa catatan). Statusnya sebagai data simulasi
- * WAJIB dinyatakan di naskah Bab 1.3 dan Bab IV; itu satu-satunya tempat pengakuannya, jadi
- * jangan dihilangkan dari sana.
- *
- * Idempoten-sederhana: hanya jalan bila belum ada penjualan sama sekali. Kalau apotek sudah
- * mencatat penjualan sungguhan, seeder ini tidak boleh menambah apa pun.
- */
 class SimulasiPenjualanSeeder extends Seeder
 {
     private const MARKUP = 1.25;
@@ -63,7 +46,6 @@ class SimulasiPenjualanSeeder extends Seeder
                 continue;
             }
 
-            // Dibulatkan ke atas ke ratusan terdekat: harga eceran apotek tidak berakhiran angka ganjil.
             $price = (int) (ceil($hpp * self::MARKUP / 100) * 100);
             $transactions = mt_rand(1, min(3, $totalToSell));
             $remaining = $totalToSell;

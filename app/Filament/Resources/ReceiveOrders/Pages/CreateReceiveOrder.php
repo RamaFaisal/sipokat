@@ -20,7 +20,6 @@ class CreateReceiveOrder extends CreateRecord
 
     protected function afterCreate(): void
     {
-        /** @var ReceiveOrder $receiveOrder */
         $receiveOrder = $this->record;
 
         $movement = app(StockMovementService::class);
@@ -29,10 +28,6 @@ class CreateReceiveOrder extends CreateRecord
         $receiveOrder->purchaseOrder?->refreshReceiveStatus();
     }
 
-    /**
-     * "Simpan & buat lagi" (R12): delapan faktur sehari dari PO dan PBF yang sama
-     * header berikutnya tinggal nomor faktur.
-     */
     protected function preserveFormDataWhenCreatingAnother(array $data): array
     {
         return [

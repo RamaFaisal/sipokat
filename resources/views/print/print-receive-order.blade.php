@@ -19,7 +19,6 @@
             padding: 20px 30px;
         }
 
-        /* Header */
         .header {
             display: table;
             width: 100%;
@@ -60,7 +59,6 @@
             margin-top: 2px;
         }
 
-        /* Info Section */
         .info-section {
             display: table;
             width: 100%;
@@ -85,7 +83,6 @@
             margin-bottom: 8px;
         }
 
-        /* Table */
         .items-table {
             width: 100%;
             border-collapse: collapse;
@@ -122,7 +119,6 @@
             text-align: center;
         }
 
-        /* Summary */
         .summary-section {
             display: table;
             width: 100%;
@@ -164,7 +160,6 @@
             padding-top: 8px;
         }
 
-        /* Notes */
         .notes-section {
             margin-top: 15px;
             padding: 10px 15px;
@@ -184,7 +179,6 @@
             color: #555;
         }
 
-        /* Reference Badge */
         .po-reference {
             display: inline-block;
             background-color: #dbeafe;
@@ -195,7 +189,6 @@
             font-weight: bold;
         }
 
-        /* Footer */
         .footer {
             margin-top: 30px;
             display: table;
@@ -222,7 +215,6 @@
             font-weight: bold;
         }
 
-        /* Print info */
         .print-info {
             margin-top: 20px;
             text-align: center;
@@ -233,7 +225,6 @@
 </head>
 <body>
     <div class="container">
-        {{-- Header --}}
         <div class="header">
             <div class="header-left">
                 <div class="company-name">SIPOKAT</div>
@@ -245,7 +236,6 @@
             </div>
         </div>
 
-        {{-- Info Section --}}
         <div class="info-section">
             <div class="info-col">
                 <div class="info-label">Supplier</div>
@@ -265,7 +255,6 @@
             </div>
         </div>
 
-        {{-- Items Table --}}
         <table class="items-table">
             <thead>
                 <tr>
@@ -280,14 +269,10 @@
             <tbody>
                 @php
                     $totalAmount = 0;
-                    // Tarif dari Pengaturan, bukan dari RO (dibalik 2026-10-01): 0 berarti jangan pecah
-                    // DPP/PPN, cetak totalnya saja.
                     $ppnRate = app(\App\Settings\GeneralSettings::class)->ppn_rate;
                 @endphp
                 @foreach ($record->items as $index => $item)
                     @php
-                        // Harga per kemasan dari faktur; baris yang belum punya pack_price (dibuat lewat
-                        // jalur selain form) dihitung balik dari price sebagai fallback.
                         $packPrice = $item->pack_price !== null
                             ? (float) $item->pack_price
                             : \App\Filament\Forms\PackLine::packPrice($item->price, $item->pack_size);
@@ -300,7 +285,6 @@
                             {{ $item->medicine->name ?? '-' }}
                         </td>
                         <td>{{ $item->batch_number }} / {{ $item->expired_date?->translatedFormat(\App\Support\Tanggal::BULAN_TAHUN) }}</td>
-                        {{-- Seperti faktur: dalam kemasan (R1b). --}}
                         <td class="text-center">{{ $item->pack_qty }} {{ $item->packUnit->name ?? '' }}@if ($item->pack_size > 1) <small>(isi {{ $item->pack_size }})</small>@endif</td>
                         <td class="text-right">Rp {{ number_format($packPrice, 0, ',', '.') }}</td>
                         <td class="text-right">Rp {{ number_format($subtotal, 0, ',', '.') }}</td>
@@ -309,7 +293,6 @@
             </tbody>
         </table>
 
-        {{-- Summary --}}
         <div class="summary-section">
             <div class="summary-left">
                 <div class="notes-section">
@@ -341,7 +324,6 @@
             </div>
         </div>
 
-        {{-- Signature --}}
         <div class="footer">
             <div class="footer-col">
                 <div class="sign-label">Diterima Oleh</div>

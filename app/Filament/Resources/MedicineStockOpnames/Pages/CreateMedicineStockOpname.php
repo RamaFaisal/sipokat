@@ -24,13 +24,8 @@ class CreateMedicineStockOpname extends CreateRecord
         return $data;
     }
 
-    /**
-     * Selisih fisik vs sistem per lapisan → item opname (C/D pada lapisan itu); batch baru → item D
-     * dengan batch/ED. Kartu stok ditulis service dalam transaksi Filament gagal = batal semua.
-     */
     protected function afterCreate(): void
     {
-        /** @var MedicineStockOpname $opname */
         $opname = $this->record;
         $stockCard = app(StockCardService::class);
         $created = 0;

@@ -5,15 +5,6 @@ namespace Database\Seeders;
 use App\Models\SawCriteria;
 use Illuminate\Database\Seeder;
 
-/**
- * Empat kriteria SAW dengan ambang hasil wawancara Apotek Anugrah Husada
- * (docs/update-dari-wawancara.md §3; rencana-revisi-2026-09 §7.2).
- *
- * Semua aturan skala INKLUSIF (B2). C1 dinyatakan sebagai rasio stok ÷ batas minimum,
- * diturunkan dari kolom wawancara (≤20 / 21–40 / 41–70 / 71–100 / ≥101) dibagi batas
- * waspada 20 dua desimal tanpa celah karena rasio dibulatkan dua desimal (K14).
- * Bobot 0,30 / 0,30 / 0,20 / 0,20 terkonfirmasi lapangan (§2).
- */
 class SawCriteriaSeeder extends Seeder
 {
     public function run(): void

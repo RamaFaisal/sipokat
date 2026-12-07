@@ -15,12 +15,6 @@ use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/**
- * Menu Laporan bertab dengan empat laporan baru (butir 7 / K7).
- *
- * Yang diuji bukan sekadar "halaman terbuka", melainkan angkanya: laporan yang tampil tapi salah
- * hitung lebih berbahaya daripada laporan yang tidak ada.
- */
 beforeEach(function () {
     seedMasterFixtures();
     Gate::before(fn () => true);
@@ -47,7 +41,6 @@ it('menandai tab yang sedang dibuka dan menyembunyikan yang tidak boleh diakses'
 
 it('menghitung nilai terancam dari sisa batch dikali HPP-nya', function () {
     $obat = makeMedicine(['name' => 'OBAT MEPET ED']);
-    // Harga beli fixture 5.000; 10 diterima, 4 terjual, sisa 6 batch mepet.
     receiveInto($obat, 10, today()->addDays(20)->toDateString(), 'B-MEPET');
     sellFrom($obat, 4);
 
@@ -55,8 +48,6 @@ it('menghitung nilai terancam dari sisa batch dikali HPP-nya', function () {
         ->assertOk()
         ->assertSee('B-MEPET');
 
-    // Nilai terancam = sisa lapisan x HPP baris itu; diperiksa pada angkanya, bukan pada
-    // format rupiah yang bisa berubah mengikuti locale.
     $lapisan = App\Models\MedicineStock::layers()
         ->where('medicine_id', $obat->id)
         ->withSum('consumptions', 'qty')
@@ -83,7 +74,6 @@ it('merekap stok awal, masuk, keluar, dan akhir per obat', function () {
     $halaman = Livewire::test(LaporanStokObat::class);
     $baris = collect($halaman->get('rows'))->firstWhere('name', 'OBAT REKAP STOK');
 
-    // Keduanya di dalam periode berjalan, jadi stok awal 0.
     expect($baris['awal'])->toBe(0)
         ->and($baris['masuk'])->toBe(100)
         ->and($baris['keluar'])->toBe(30)
@@ -93,7 +83,6 @@ it('merekap stok awal, masuk, keluar, dan akhir per obat', function () {
 it('memindahkan mutasi sebelum periode menjadi stok awal', function () {
     $obat = makeMedicine(['name' => 'OBAT SALDO AWAL']);
     $ro = receiveInto($obat, 50);
-    // Penerimaan digeser ke bulan lalu, di luar periode bawaan (bulan berjalan).
     $ro->update(['receive_date' => today()->subMonth()->toDateString()]);
     App\Models\MedicineStock::where('receive_order_id', $ro->id)->update(['date' => today()->subMonth()->toDateString()]);
 
@@ -107,7 +96,7 @@ it('memindahkan mutasi sebelum periode menjadi stok awal', function () {
 
 it('mengelompokkan nilai pembelian per PBF beserta porsinya', function () {
     $obat = makeMedicine();
-    receiveInto($obat, 10); // 10 x 5.000 = 50.000 ke PBF fixture
+    receiveInto($obat, 10);
 
     $halaman = Livewire::test(LaporanPembelianPbf::class);
     $baris = collect($halaman->get('rows'))->first();
@@ -142,14 +131,6 @@ it('menampilkan selisih opname beserta arah dan nilainya', function () {
         ->assertSee('Kurang');
 });
 
-/**
- * Keseragaman enam tab Laporan (2026-09-29).
- *
- * Empat laporan baru sempat berbeda bentuk dari dua laporan lama: tabel Filament dengan filter
- * sendiri, hanya ekspor Excel, tanpa ringkasan. Yang dijaga di bawah ini adalah ketiganya sekarang
- * sama: nama aksi header, adanya ringkasan, dan ekspor Excel maupun PDF yang benar-benar jadi
- * berkas.
- */
 it('menyediakan tiga aksi header yang sama di seluruh tab laporan', function (string $kelas) {
     Livewire::test($kelas)
         ->assertActionExists('generate')
@@ -172,7 +153,6 @@ it('mencetak ringkasan yang sama dengan isi tabelnya', function () {
     $halaman = Livewire::test(LaporanKedaluwarsa::class);
     $ringkasan = $halaman->instance()->ringkasan();
 
-    // Sisa 6 x HPP 5.000 = 30.000, angka yang sama dengan kolom Nilai Terancam.
     expect($ringkasan['Jumlah Batch'])->toBe('1')
         ->and($ringkasan['Nilai Terancam'])->toBe('Rp 30.000')
         ->and($ringkasan['Mendesak (≤ '.AmbangEd::MENDESAK.' Hari)'])->toBe('1 batch');
@@ -192,16 +172,13 @@ it('menyaring laporan kedaluwarsa menurut rentang yang dipilih', function () {
 
     $halaman = Livewire::test(LaporanKedaluwarsa::class);
 
-    // Bawaan < 90 hari: hanya yang mepet.
     $halaman->assertSee('B-MEPET-2')->assertDontSee('B-JAUH-2')->assertDontSee('B-JAUH-500');
 
-    // Mengubah filter saja sudah menghitung ulang, tanpa menekan tombol.
     $halaman->set('data.horizon', 360)
         ->assertSee('B-MEPET-2')
         ->assertSee('B-JAUH-2')
         ->assertDontSee('B-JAUH-500');
 
-    // "> 360 hari" arahnya terbalik: justru batch yang masih lama.
     $halaman->set('data.horizon', 'jauh')
         ->assertDontSee('B-MEPET-2')
         ->assertDontSee('B-JAUH-2')
@@ -260,10 +237,8 @@ it('membatasi laporan opname pada periode dan arah yang dipilih', function () {
     $halaman = Livewire::test(LaporanOpname::class);
     $halaman->assertSee('OPM-FILTER-1');
 
-    // Arah "Lebih" tidak memuat penyesuaian kurang.
     $halaman->set('data.arah', 'D')->call('generate')->assertDontSee('OPM-FILTER-1');
 
-    // Periode yang seluruhnya sebelum opname juga tidak memuatnya.
     $halaman->set('data.arah', 'semua')
         ->set('data.period_start', today()->subDays(60)->toDateString())
         ->set('data.period_end', today()->subDays(30)->toDateString())
@@ -300,9 +275,6 @@ it('mengunduh Excel dan PDF dari tiap laporan baru', function (string $kelas) {
     'hasil opname' => LaporanOpname::class,
 ]);
 
-/**
- * Paginasi, filter langsung, dan kolom yang mengikuti tipe laporan (permintaan peneliti 2026-09-29).
- */
 it('memotong tabel panjang menjadi beberapa halaman tanpa memotong ekspornya', function () {
     foreach (range(1, 12) as $i) {
         receiveInto(makeMedicine(['name' => sprintf('OBAT HALAMAN %02d', $i)]), 10);
@@ -315,7 +287,6 @@ it('memotong tabel panjang menjadi beberapa halaman tanpa memotong ekspornya', f
     expect($jumlah)->toBeGreaterThanOrEqual(12)
         ->and($terpakai->halaman()->count())->toBe(10)
         ->and($terpakai->halaman()->total())->toBe($jumlah)
-        // Ekspor tidak ikut terpotong: seluruh baris tetap ditulis.
         ->and(collect($terpakai->barisEkspor())->count())->toBe($jumlah);
 
     $halaman->call('gotoPage', 2);
@@ -332,7 +303,6 @@ it('mengembalikan tabel ke halaman pertama saat filter berubah', function () {
 
     expect($halaman->instance()->halaman()->currentPage())->toBe(2);
 
-    // Periode baru menyusutkan hasilnya; tanpa reset, tabel berhenti di halaman yang sudah kosong.
     $halaman->set('data.period_start', today()->subDays(3)->toDateString());
 
     expect($halaman->instance()->halaman()->currentPage())->toBe(1);
@@ -362,15 +332,14 @@ it('menyesuaikan kolom rekap dengan tipe laporannya', function () {
 
 it('mengurutkan rekap menurut sisi yang sedang diminta', function () {
     $besar = makeMedicine(['name' => 'OBAT BELI BESAR']);
-    receiveInto($besar, 100); // 100 x 5.000 = 500.000
+    receiveInto($besar, 100);
 
     $kecil = makeMedicine(['name' => 'OBAT BELI KECIL']);
-    receiveInto($kecil, 10); // 50.000
-    sellFrom($kecil, 8); // nilai jualnya jadi yang tertinggi
+    receiveInto($kecil, 10);
+    sellFrom($kecil, 8);
 
     $halaman = Livewire::test(LaporanRekap::class);
 
-    // Pembelian Saja: yang terbesar nilainya di atas, bukan yang penjualannya tinggi.
     $halaman->set('data.tipe', 'pembelian');
     expect(collect($halaman->instance()->rows)->first()['name'])->toBe('OBAT BELI BESAR');
 
@@ -389,7 +358,6 @@ it('menulis kolom ekspor Excel sesuai tipe laporan rekap', function () {
         ->and($halaman->exportPdf())->toBeInstanceOf(StreamedResponse::class);
 });
 
-/** Barisan nomor halaman yang benar-benar dicetak, misalnya "1 ... 5 6 7 ... 13". */
 function nomorHalaman(object $halaman): string
 {
     return collect($halaman->halaman()->render()->offsetGet('elements'))
@@ -402,12 +370,10 @@ it('memendekkan barisan nomor halaman saat laporannya panjang', function () {
         receiveInto(makeMedicine(['name' => sprintf('OBAT NOMOR %02d', $i)]), 10);
     }
 
-    // Satu baris per halaman supaya halamannya banyak tanpa perlu ratusan obat.
     $halaman = Livewire::test(LaporanStokObat::class)->set('perPage', 1);
     $terakhir = $halaman->instance()->halaman()->lastPage();
 
     expect($terakhir)->toBeGreaterThanOrEqual(13)
-        // Halaman pertama dan terakhir selalu bisa diklik, tiga nomor di sekitar yang sedang dibuka.
         ->and(nomorHalaman($halaman->instance()))->toBe("1 2 3 ... {$terakhir}");
 
     $halaman->call('gotoPage', 6);
@@ -424,14 +390,11 @@ it('menyaring tampilan tabel lewat kotak pencarian tanpa mengubah ringkasan dan 
     $halaman = Livewire::test(LaporanStokObat::class)->set('pencarian', 'paracetamol');
     $terpakai = $halaman->instance();
 
-    // Huruf kecil tetap cocok dengan nama obat yang tersimpan huruf besar.
     expect($terpakai->halaman()->pluck('name')->all())->toBe(['PARACETAMOL CARI'])
-        // Ringkasan dan ekspor tetap seluruh baris periode itu, bukan hasil pencarian.
         ->and($terpakai->rows->count())->toBeGreaterThanOrEqual(2)
         ->and(collect($terpakai->barisEkspor())->count())->toBe($terpakai->rows->count())
         ->and($terpakai->ringkasan()['Obat Bermutasi'])->toBe(number_format($terpakai->rows->count(), 0, ',', '.'));
 
-    // Kata kunci yang tidak cocok menghasilkan tabel kosong, bukan seluruh baris.
     expect(Livewire::test(LaporanStokObat::class)->set('pencarian', 'zzz')->instance()->halaman()->total())->toBe(0);
 });
 
@@ -459,7 +422,6 @@ it('menghitung jumlah hari periode fast/slow moving sebagai bilangan bulat inklu
 
     $days = $halaman->instance()->meta['days'];
 
-    // Carbon 3 membalik jadi pecahan (mis. 90,999999...) kalau salah satu sisi endOfDay(); harus bulat.
     expect($days)->toBeInt()->and($days)->toBe(91);
 });
 
@@ -467,10 +429,8 @@ it('mencari di kolom yang masuk akal untuk tiap laporan', function () {
     $obat = makeMedicine(['name' => 'OBAT KOLOM CARI']);
     receiveInto($obat, 10, today()->addDays(20)->toDateString(), 'B-KOLOM-CARI');
 
-    // Kedaluwarsa ikut mencari nomor batch, bukan hanya nama obat.
     expect(Livewire::test(LaporanKedaluwarsa::class)->set('pencarian', 'b-kolom')->instance()->halaman()->total())->toBe(1);
 
-    // Pembelian per PBF mencari kode dan nama PBF.
     $pbf = App\Models\Supplier::first();
     expect(Livewire::test(LaporanPembelianPbf::class)->set('pencarian', $pbf->code)->instance()->halaman()->total())->toBe(1)
         ->and(Livewire::test(LaporanPembelianPbf::class)->set('pencarian', 'pbf tidak ada')->instance()->halaman()->total())->toBe(0);

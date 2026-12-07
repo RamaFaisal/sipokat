@@ -20,7 +20,6 @@ class Supplier extends Model
         "status",
     ];
 
-    /** Kata badan usaha yang tidak ikut membentuk kode. */
     private const LEGAL_WORDS = ['PT', 'CV', 'UD', 'PD', 'FIRMA', 'KOPERASI', 'YAYASAN', 'TBK'];
 
     protected static function booted(): void
@@ -32,10 +31,6 @@ class Supplier extends Model
         });
     }
 
-    /**
-     * Kode dari inisial nama: "PT. Nisa Permata Mulia" → NPM, "Enseval" → ENS.
-     * Kata badan usaha (PT, CV, ...) dibuang; maksimal 3 huruf.
-     */
     public static function codeFromName(?string $name): string
     {
         $words = preg_split('/\s+/', trim(preg_replace('/[^A-Za-z0-9\s]/', ' ', (string) $name))) ?: [];
@@ -56,10 +51,6 @@ class Supplier extends Model
         return strtoupper($code);
     }
 
-    /**
-     * Kode unik dari nama: inisial, lalu ditambah angka bila sudah dipakai
-     * (NPM, NPM2, NPM3, ...). Termasuk baris soft-deleted supaya kode tidak terpakai dua kali.
-     */
     public static function nextCode(?string $name): string
     {
         $base = self::codeFromName($name);

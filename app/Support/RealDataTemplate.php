@@ -6,13 +6,6 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
-/**
- * Template Excel data riil apotek (rencana-revisi-2026-09 D5, C1–C3, Bagian 8).
- *
- * Empat sheet, urutan muat: Obat → SaldoAwal (per awal periode) → Faktur (dalam periode)
- * → Penjualan (dalam periode) = saldo hari ini. Contoh baris diambil dari faktur
- * PT. Nisa Permata Mulia (contoh-data.zip) supaya formatnya jelas.
- */
 class RealDataTemplate
 {
     public const SHEETS = [
@@ -51,16 +44,6 @@ class RealDataTemplate
         ],
     ];
 
-    /**
-     * Baris contoh di tiap sheet.
-     *
-     * Metode, bukan konstanta, karena kolom ED harus relatif terhadap hari ini. Dulu ditulis tetap
-     * sebagai bulan-tahun mati, dan begitu kalender melewatinya contohnya menjadi batch yang sudah
-     * kedaluwarsa: penjualan contohnya gagal karena stok tersedia 0, padahal berkasnya belum
-     * disentuh pengguna.
-     *
-     * @return array<string, array<int, array<int, mixed>>>
-     */
     public static function examples(): array
     {
         $edDekat = now()->addYears(2)->format('m-Y');

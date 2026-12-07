@@ -21,11 +21,6 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\RawJs;
 
-/**
- * Penjualan (rencana-revisi-2026-09 §4.2, §5.2): kasir mengetik obat, jumlah (satuan jual),
- * dan harga (≥ HPP). Sistem mengalokasikan FEFO dan menampilkan batch mana yang diambil;
- * kasir tidak memilih batch (F0). Tidak ada edit salah input dihapus lalu dibuat ulang (S6).
- */
 class OrderForm
 {
     public static function configure(Schema $schema): Schema
@@ -58,7 +53,6 @@ class OrderForm
                             ->relationship()
                             ->hiddenLabel()
                             ->schema([
-                                // Satu baris: Obat · Jumlah · Harga jual · Subtotal (baca-saja) · Batch (FEFO, baca-saja).
                                 Hidden::make('medicine_name'),
                                 Select::make('medicine_id')
                                     ->label('Obat')
@@ -69,7 +63,6 @@ class OrderForm
                                     ->live()
                                     ->afterStateUpdated(function ($state, Get $get, Set $set) {
                                         $set('medicine_name', $state ? Medicine::query()->whereKey($state)->value('name') : null);
-                                        // Harga jual bawaan = HPP saat ini (batas minimum); kasir menaikkannya bila perlu.
                                         $hpp = $state ? app(StockCardService::class)->currentHpp((int) $state) : null;
                                         $set('price', $hpp);
                                         self::syncRow($get, $set);
@@ -97,7 +90,6 @@ class OrderForm
                                             }
                                         },
                                     ]),
-                                // Masking rupiah seperti PO/RO (tanpa numeric(): cast-nya membaca "5.900" sebagai 5,9).
                                 TextInput::make('price')
                                     ->label('Harga jual')
                                     ->columnSpan(2)
@@ -129,9 +121,6 @@ class OrderForm
                                     ->readOnly()
                                     ->dehydrated(false)
                                     ->extraInputAttributes(['class' => 'text-right font-semibold']),
-                                // Batch yang akan dipakai, ditentukan sistem secara FEFO (F0/F1) ditampilkan sebagai
-                                // pilihan ganda yang dinonaktifkan supaya batch + ED + jumlah per batch terlihat, tanpa bisa diubah.
-                                // Tidak disimpan: alokasi sesungguhnya dihitung ulang StockMovementService saat simpan.
                                 Select::make('fefo_batches')
                                     ->label('Batch (Kedaluwarsa Terdekat)')
                                     ->columnSpan(3)
@@ -146,7 +135,6 @@ class OrderForm
                             ->addActionLabel('Tambah obat')
                             ->minItems(1)
                             ->live()
-                            // Tambah/hapus baris → total ikut; perubahan di dalam baris ditangani syncRow().
                             ->afterStateUpdated(fn (Get $get, Set $set) => $set('grand_total_display', self::grandTotal($get('items') ?? []))),
                     ]),
 
@@ -169,12 +157,6 @@ class OrderForm
             ]);
     }
 
-    /**
-     * ORD{YYYYMMDD}{XXXX}. Bawaannya hari ini, bukan tanggal order: kasir boleh memundurkan
-     * tanggal penjualan, dan nomor yang ikut mundur akan menyalip nomor yang sudah terpakai.
-     * Pemanggil yang memang mencatat penjualan bertanggal lampau (seeder simulasi, importir
-     * data riil) memberikan tanggalnya sendiri supaya nomor cocok dengan tanggal dokumennya.
-     */
     public static function generateOrderCode(\DateTimeInterface|string|null $date = null): string
     {
         return DocumentNumber::next(Order::CODE_PREFIX, 'orders', 'order_code', $date);
@@ -191,7 +173,6 @@ class OrderForm
         return $hpp === null ? 'Belum punya HPP.' : 'Min. Rp '.number_format($hpp, 0, ',', '.').' (HPP)';
     }
 
-    /** Setiap obat/jumlah/harga berubah: isi ulang subtotal, chip batch FEFO, dan total penjualan. */
     public static function syncRow(Get $get, Set $set): void
     {
         $qty = (int) $get('qty');
@@ -201,7 +182,6 @@ class OrderForm
         $set('../../grand_total_display', self::grandTotal($get('../../items') ?? []));
     }
 
-    /** Σ jumlah × harga semua baris, berformat rupiah bulat. */
     public static function grandTotal(array $rows): string
     {
         $total = 0.0;
@@ -219,12 +199,6 @@ class OrderForm
         return $medicineId ? (string) (Medicine::query()->whereKey($medicineId)->with('unit')->first()?->unit?->name ?? '') : '';
     }
 
-    /**
-     * Alokasi FEFO untuk pratinjau (kasir melihat, tidak memilih): opsi = batch yang akan dipakai
-     * dengan jumlah yang diambil dari masing-masing, selected = id lapisannya, hint = ringkasan/peringatan.
-     *
-     * @return array{options: array<int,string>, selected: array<int,int>, hint: ?string}
-     */
     public static function fefoAllocation(Get $get): array
     {
         $medicineId = $get('medicine_id');
@@ -240,9 +214,6 @@ class OrderForm
             return ['options' => [], 'selected' => [], 'hint' => 'Tidak ada stok yang belum kedaluwarsa.'];
         }
 
-        // Alokasi tetap dihitung per lapisan (itulah yang ditulis ke kartu stok), tetapi
-        // ditampilkan per **batch**: batch yang dibeli dua kali tetap satu tumpukan di rak, dan
-        // kasir tidak perlu tahu dari faktur mana barangnya berasal.
         $perBatch = [];
         $left = $qty;
         foreach ($layers as $layer) {
@@ -262,8 +233,6 @@ class OrderForm
             if ($data['ambil'] <= 0) {
                 continue;
             }
-            // Kunci menyertakan jumlah yang diambil: nilai chip berubah setiap alokasi berubah, sehingga
-            // label di browser ikut dirender ulang (nilai yang sama tidak memicu gambar ulang chip).
             $options[$batch.':'.$data['ambil']] = sprintf(
                 '%s%s · %d dari %d',
                 $batch,

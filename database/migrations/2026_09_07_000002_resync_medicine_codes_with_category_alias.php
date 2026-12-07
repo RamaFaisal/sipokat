@@ -3,22 +3,6 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Menyelaraskan segmen kategori pada medicines.code dengan alias kategori baru.
- *
- * Kode obat berformat {APP}/{NAMA+DOSIS}/{KATEGORI}/{SATUAN}/{URUT}. Setelah
- * kategori dikunci jadi Obat Bebas/Obat Keras, segmen ketiga masih menyimpan
- * singkatan kategori lama (ANA/ANT/VIT) sehingga tidak lagi cocok dengan
- * kategori obatnya. Migration ini menulis ulang segmen itu jadi OBB/OBK.
- *
- * Hanya segmen kategori yang disentuh; nama, dosis, dan satuan dibiarkan apa
- * adanya supaya kode tetap dikenali. Nomor urut dihitung ulang per basis kode
- * karena penggabungan kategori bisa membuat dua obat bertemu di kode yang sama
- * (contoh nyata: dua CIPROFLOXACIN 1000 mg yang dulu beda kategori).
- *
- * down() tidak bisa memulihkan singkatan kategori lama - kategorinya sendiri
- * sudah dihapus oleh migration sebelumnya.
- */
 return new class extends Migration
 {
     public function up(): void
@@ -33,13 +17,11 @@ return new class extends Migration
                 'medicine_categories.name as category_name',
             ]);
 
-        // Susun kode baru, kelompokkan per basis untuk penomoran ulang.
         $byBase = [];
 
         foreach ($rows as $row) {
             $segments = explode('/', $row->code);
 
-            // Format tak terduga - biarkan utuh daripada merusaknya.
             if (count($segments) !== 5) {
                 continue;
             }
@@ -56,8 +38,6 @@ return new class extends Migration
         $updates = [];
 
         foreach ($byBase as $base => $members) {
-            // Urutkan pakai nomor lama dulu supaya kode yang tidak bertabrakan
-            // mempertahankan nomornya; id sebagai pemecah imbang yang stabil.
             usort($members, function (array $a, array $b) {
                 return [$a['seq'], $a['id']] <=> [$b['seq'], $b['id']];
             });
@@ -68,8 +48,6 @@ return new class extends Migration
         }
 
         DB::transaction(function () use ($updates) {
-            // Dua fase: parkir di nilai sementara lebih dulu supaya unique index
-            // pada code tidak terlanggar di tengah proses penulisan ulang.
             foreach (array_keys($updates) as $id) {
                 DB::table('medicines')->where('id', $id)->update([
                     'code' => '~MIGRASI~'.$id,
@@ -87,7 +65,5 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Tidak dapat dibalik: singkatan kategori lama (ANA/ANT/VIT) tidak
-        // tersimpan di mana pun setelah kategori lama dihapus.
     }
 };

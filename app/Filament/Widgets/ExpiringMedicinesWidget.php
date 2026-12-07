@@ -22,7 +22,6 @@ class ExpiringMedicinesWidget extends BaseWidget
 
     protected int|string|array $columnSpan = 1;
 
-    /** Baris yang ditampilkan. Selebihnya lewat Laporan Akan Kedaluwarsa, dicapai dari judul widget. */
     private const BARIS = 6;
 
     public function table(Table $table): Table
@@ -31,9 +30,6 @@ class ExpiringMedicinesWidget extends BaseWidget
             ->heading(TautanWidget::judul('Obat Mendekati Kedaluwarsa', LaporanKedaluwarsa::canAccess() ? LaporanKedaluwarsa::getUrl() : null))
             ->description(self::BARIS.' obat dengan kedaluwarsa terdekat.')
             ->recordClasses(fn (MedicineStock $record): ?string => AmbangEd::kelasBaris(BatchBersisa::sisaHari($record)))
-            // Satu baris per obat, memakai ED terdekat di antara batch yang masih bersisa.
-            // Kolomnya hanya nama dan sisa hari, jadi baris per batch akan tampil ganda tanpa
-            // pembeda (App\Support\BatchBersisa::perObat).
             ->query(fn (): Builder => BatchBersisa::perObat()->with('medicine:id,code,name')->orderBy('expired_date')->limit(self::BARIS))
             ->columns([
                 TextColumn::make('medicine.name')

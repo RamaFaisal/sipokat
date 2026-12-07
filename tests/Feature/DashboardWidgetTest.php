@@ -13,21 +13,12 @@ use Database\Seeders\SawCriteriaSeeder;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
 
-/**
- * Ketiga widget tabel dashboard menampilkan **enam baris paling mendesak**, tanpa kotak pencarian.
- * Selebihnya dicapai lewat menu terkait, yang dituju dengan mengeklik judul widget; tiap baris
- * menuju kartu stok obatnya.
- *
- * Yang dijaga di sini: batas enam baris, urutan yang benar (paling mendesak di atas), dan kedua
- * tautan itu benar-benar ada di keluaran.
- */
 beforeEach(function () {
     seedMasterFixtures();
     Gate::before(fn () => true);
     $this->actingAs(User::factory()->create());
 });
 
-/** Jumlah obat bernomor 01 sampai $sampai yang muncul di keluaran widget. */
 function jumlahTampil(string $kelas, string $pola, int $sampai): int
 {
     $render = Livewire::test($kelas)->assertOk()->html();
@@ -38,7 +29,6 @@ function jumlahTampil(string $kelas, string $pola, int $sampai): int
 }
 
 it('menampilkan enam obat berstok paling tipis, yang paling tipis di atas', function () {
-    // Stok menaik: OBAT STOK 01 paling sedikit.
     foreach (range(1, 9) as $i) {
         $obat = makeMedicine(['name' => sprintf('OBAT STOK %02d', $i)]);
         receiveInto($obat, $i);
@@ -110,7 +100,6 @@ it('menyebutkan periode perhitungan di widget prioritas restock', function () {
     receiveInto($obat, 100);
     sellFrom($obat, 10);
 
-    // Waktu perhitungan tetap ditampilkan di halaman SPK; di widget cukup periodenya.
     Livewire::test(SawTop10RestockWidget::class)
         ->assertOk()
         ->assertSee('Periode ');
@@ -134,8 +123,6 @@ it('tidak lagi menampilkan kotak pencarian di ketiga widget', function (string $
 it('menyusun kartu statistik bertahap menurut lebar layar', function () {
     $render = Livewire::test(RingkasanStatWidget::class)->assertOk()->html();
 
-    // Grid ditulis sendiri di blade, bukan lewat variabel CSS Filament: satu kolom di ponsel,
-    // dua mulai md (768px), empat mulai xl (1280px).
     expect($render)->toContain('grid-cols-1')
         ->and($render)->toContain('md:grid-cols-2')
         ->and($render)->toContain('xl:grid-cols-4');

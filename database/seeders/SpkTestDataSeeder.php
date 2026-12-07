@@ -18,27 +18,9 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
-/**
- * Data demo SPK SAW versi rencana-revisi-2026-09 (tahap E6, T2).
- *
- * Dipakai untuk Bab IV bila data apotek terlambat. Dibangun lewat jalur yang sama dengan
- * UI (StockMovementService): lapisan batch, HPP rata-rata bergerak, alokasi FEFO.
- *
- * Rancangan distribusi (rencana §7.2): tiap obat diberi target di kelima bracket skala
- * wawancara untuk C1 (rasio stok ÷ min_stock), C2 (permintaan/bulan), C3 (ED batch terjauh),
- * C4 (HPP). Selain itu:
- *   - ~35% obat punya dua batch (ED dekat + ED jauh) → C3 membaca batch terjauh (K3);
- *   - ~8% obat punya batch kedaluwarsa yang masih bersisa → stok fisik > stok tersedia (F2);
- *   - ~10% obat stok tersedia 0 → C3 = 0 hari, HPP tetap (T2, K4).
- *
- * Faktur meniru pola PBF: satu RO = satu faktur ≤ 14 baris (R10), harga per kemasan, ED bulan-tahun.
- * Idempotent: obat demo dikenali lewat storage/app/spk-test-data.json; RO/order lewat prefiks.
- *
- * Jalankan: php artisan db:seed --class=SpkTestDataSeeder
- */
 class SpkTestDataSeeder extends Seeder
 {
-    protected const SUPPLIER_NAME = 'PT. Distributor SPK Test'; // kode otomatis: DST
+    protected const SUPPLIER_NAME = 'PT. Distributor SPK Test';
 
     protected const TOTAL_MEDICINES = 150;
 
@@ -50,7 +32,6 @@ class SpkTestDataSeeder extends Seeder
 
     protected StockMovementService $movement;
 
-    /** @var array<int, array{medicine: Medicine, min: int, stock: int, demand: int, price: int, ed_far: int, ed_near: ?int, expired_leftover: int}> */
     protected array $plans = [];
 
     protected int $invoiceSeq = 0;
@@ -92,10 +73,6 @@ class SpkTestDataSeeder extends Seeder
         ));
     }
 
-    // ---------------------------------------------------------------------
-    // Cleanup & master
-    // ---------------------------------------------------------------------
-
     protected function cleanup(): void
     {
         $orderIds = Order::withTrashed()->where('order_code', 'like', 'ORD-SPK-%')->pluck('id')->all();
@@ -131,7 +108,6 @@ class SpkTestDataSeeder extends Seeder
         );
     }
 
-    /** @return Collection<string, Unit> keyed by lower name */
     protected function ensureUnits(): Collection
     {
         foreach ([['Pcs', 'PCS'], ['Strip', 'STR'], ['Botol', 'FLS'], ['Sachet', 'SCH'], ['Box', 'BOX'], ['Tube', 'TUB'], ['Ampul', 'AMP'], ['Kaleng', 'KLG']] as [$n, $a]) {
@@ -144,10 +120,6 @@ class SpkTestDataSeeder extends Seeder
         return Unit::all()->keyBy(fn (Unit $u) => strtolower($u->name));
     }
 
-    /**
-     * Profil satuan jual: [satuan, kemasan, isi, pilihan min_stock, bobot pemilihan].
-     * min_stock bervariasi supaya rasio C1 tidak terkunci pada satu patokan (K1).
-     */
     protected function unitProfiles(): array
     {
         return [
@@ -160,7 +132,6 @@ class SpkTestDataSeeder extends Seeder
         ];
     }
 
-    /** @return array<int, Medicine> */
     protected function seedMedicines(Collection $units): array
     {
         $categories = MedicineCategories::all();
@@ -204,25 +175,20 @@ class SpkTestDataSeeder extends Seeder
         return $medicines;
     }
 
-    // ---------------------------------------------------------------------
-    // Rencana distribusi
-    // ---------------------------------------------------------------------
-
-    /** @param array<int, Medicine> $medicines */
     protected function planDistribution(array $medicines): void
     {
         foreach ($medicines as $m) {
             $min = max(1, (int) $m->min_stock);
-            $ratio = $this->randomRatio();               // bracket C1
+            $ratio = $this->randomRatio();
             $stock = (int) round($ratio * $min);
-            $demand = $this->randomDemand();             // bracket C2
-            $price = $this->randomPrice();               // bracket C4 (per satuan jual)
-            $edFar = $this->randomExpiryDays();          // bracket C3 (batch terjauh)
+            $demand = $this->randomDemand();
+            $price = $this->randomPrice();
+            $edFar = $this->randomExpiryDays();
 
             $hasNear = mt_rand(1, 100) <= 35 && $stock > 0;
             $edNear = $hasNear ? max(30, (int) round($edFar * mt_rand(30, 70) / 100)) : null;
 
-            $expiredLeftover = mt_rand(1, 100) <= 8 ? mt_rand(2, 12) : 0; // F2: fisik > tersedia
+            $expiredLeftover = mt_rand(1, 100) <= 8 ? mt_rand(2, 12) : 0;
 
             $this->plans[$m->id] = [
                 'medicine' => $m,
@@ -237,7 +203,6 @@ class SpkTestDataSeeder extends Seeder
         }
     }
 
-    /** Rasio stok ÷ min_stock per bracket C1 (≤1 / 1,01–2 / 2,01–3,5 / 3,51–5 / >5), ~10% tepat 0 (T2). */
     protected function randomRatio(): float
     {
         $bucket = mt_rand(1, 100);
@@ -252,7 +217,6 @@ class SpkTestDataSeeder extends Seeder
         };
     }
 
-    /** Permintaan per 30 hari per bracket C2 (≤10 / 11–30 / 31–65 / 66–100 / ≥101). */
     protected function randomDemand(): int
     {
         $bucket = mt_rand(1, 100);
@@ -266,7 +230,6 @@ class SpkTestDataSeeder extends Seeder
         };
     }
 
-    /** Sisa hari ED batch terjauh per bracket C3 (≤90 / 91–180 / 181–365 / 366–730 / ≥731). */
     protected function randomExpiryDays(): int
     {
         $bucket = mt_rand(1, 100);
@@ -280,7 +243,6 @@ class SpkTestDataSeeder extends Seeder
         };
     }
 
-    /** Harga per satuan jual per bracket C4 (≤2.000 / 2.001–10.000 / 10.001–50.000 / 50.001–100.000 / >100.000). */
     protected function randomPrice(): int
     {
         $bucket = mt_rand(1, 100);
@@ -294,18 +256,11 @@ class SpkTestDataSeeder extends Seeder
         };
     }
 
-    // ---------------------------------------------------------------------
-    // Penerimaan
-    // ---------------------------------------------------------------------
-
     protected function seedReceipts(Supplier $supplier): void
     {
-        // Tiap baris = satu batch. Batch dekat (kalau ada) datang lebih dulu dan menampung
-        // sebagian permintaan; batch jauh datang belakangan. Batch kedaluwarsa (F2) datang jauh
-        // sebelumnya dan sengaja tidak habis.
-        $oldLines = [];   // batch kedaluwarsa, ~200 hari lalu
-        $nearLines = [];  // 40–60 hari lalu
-        $farLines = [];   // 5–20 hari lalu
+        $oldLines = [];
+        $nearLines = [];
+        $farLines = [];
 
         foreach ($this->plans as $plan) {
             $m = $plan['medicine'];
@@ -321,9 +276,6 @@ class SpkTestDataSeeder extends Seeder
                 $needed -= $nearQty;
             }
 
-            // Obat tanpa stok & permintaan tetap butuh satu lapisan supaya punya HPP dan ikut SAW (K0):
-            // diterima 1 lalu tidak terjual stok tersedia 1, bukan 0. Untuk kasus stok 0 sungguhan,
-            // permintaan > 0 menghabiskannya lewat penjualan.
             if ($needed > 0 || $plan['ed_near'] === null) {
                 $farLines[] = [$m, max(1, $needed), $plan['price'], $plan['ed_far']];
             }
@@ -334,10 +286,6 @@ class SpkTestDataSeeder extends Seeder
         $this->writeInvoices($supplier, $farLines, [5, 20]);
     }
 
-    /**
-     * @param  array<int, array{0: Medicine, 1: int, 2: int, 3: int}>  $lines  [obat, qty satuan jual, harga/satuan jual, ED +hari]
-     * @param  array{0:int,1:int}  $daysAgoRange
-     */
     protected function writeInvoices(Supplier $supplier, array $lines, array $daysAgoRange): void
     {
         foreach (array_chunk($lines, self::INVOICE_LINES) as $chunk) {
@@ -355,7 +303,6 @@ class SpkTestDataSeeder extends Seeder
             ]);
 
             foreach ($chunk as [$m, $qty, $price, $edDays]) {
-                // Faktur dalam kemasan bila qty kelipatan isi; kalau tidak, eceran (satuan jual).
                 $packSize = max(1, (int) $m->pack_size);
                 $inPack = $qty % $packSize === 0 && $qty >= $packSize;
 
@@ -377,13 +324,6 @@ class SpkTestDataSeeder extends Seeder
         }
     }
 
-    /**
-     * Tanggal ED dari jarak hari, didorong minimal ke bulan depan.
-     *
-     * ED disimpan tanggal 1 bulannya (R3), jadi "30 hari lagi" pada tanggal 1 jatuh ke tanggal 1
-     * bulan yang sama dan langsung terhitung kedaluwarsa (`ED <= hari ini`). Akibatnya batch yang
-     * baru diterima tidak bisa dijual, dan penjualan demo gagal karena stok tersedia 0.
-     */
     protected static function expiryDate(int $edDays): string
     {
         $ed = Carbon::today()->addDays($edDays)->startOfMonth();
@@ -392,15 +332,9 @@ class SpkTestDataSeeder extends Seeder
         return ($ed->lte(Carbon::today()) ? $bulanDepan : $ed)->toDateString();
     }
 
-    // ---------------------------------------------------------------------
-    // Penjualan
-    // ---------------------------------------------------------------------
-
     protected function seedSales(): void
     {
-        // Sebar permintaan tiap obat ke hari-hari dalam 30 hari terakhir, lalu kelompokkan per hari
-        // menjadi beberapa struk berisi ≤ 5 item.
-        $daily = []; // date => [medicine_id => qty]
+        $daily = [];
         foreach ($this->plans as $mid => $plan) {
             $left = $plan['demand'];
             while ($left > 0) {
@@ -449,16 +383,11 @@ class SpkTestDataSeeder extends Seeder
         }
     }
 
-    // ---------------------------------------------------------------------
-    // Penanda & pool
-    // ---------------------------------------------------------------------
-
     protected function seededIdsPath(): string
     {
         return storage_path('app/spk-test-data.json');
     }
 
-    /** @return array<int,int> */
     protected function readSeededMedicineIds(): array
     {
         $path = $this->seededIdsPath();
@@ -470,7 +399,6 @@ class SpkTestDataSeeder extends Seeder
         return is_array($ids) ? array_map('intval', $ids) : [];
     }
 
-    /** @param array<int, Medicine> $medicines */
     protected function writeSeededMedicineIds(array $medicines): void
     {
         file_put_contents($this->seededIdsPath(), json_encode(array_map(fn (Medicine $m) => $m->id, $medicines)));
@@ -483,7 +411,6 @@ class SpkTestDataSeeder extends Seeder
         return $options[array_rand($options)];
     }
 
-    /** @return array<int, string> */
     protected function medicineNamePool(): array
     {
         return [

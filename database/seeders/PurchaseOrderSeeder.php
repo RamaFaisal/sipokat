@@ -9,11 +9,6 @@ use App\Models\Supplier;
 use App\Services\StockCardService;
 use Illuminate\Database\Seeder;
 
-/**
- * Beberapa PO contoh (P1) supaya menu Pemesanan tidak kosong pada deploy baru dipilihkan
- * obat dengan rasio stok (C1) terendah, seolah dibuat dari hasil ranking SAW. Hanya jalan
- * bila tabel masih kosong (idempoten: tidak menambah PO setiap kali seeder diulang).
- */
 class PurchaseOrderSeeder extends Seeder
 {
     public function run(StockCardService $stockCard): void
@@ -62,7 +57,6 @@ class PurchaseOrderSeeder extends Seeder
             ]);
 
             foreach ($rows as $row) {
-                /** @var Medicine $medicine */
                 $medicine = $row['medicine'];
                 $packSize = max(1, (int) $medicine->pack_size);
                 $packQty = max(1, (int) ceil($medicine->min_stock / $packSize));

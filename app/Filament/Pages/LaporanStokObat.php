@@ -18,19 +18,6 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
-/**
- * Rekap stok per obat dalam satu periode: stok awal, masuk, keluar, stok akhir (K7).
- *
- * Bentuk ringkas kartu stok, satu baris per obat, untuk dicetak bulanan. Angkanya diturunkan
- * langsung dari kartu stok (`medicine_stocks`), sumber yang sama dengan kartu stok per obat, jadi
- * tidak ada kemungkinan dua laporan menghasilkan angka berbeda.
- *
- * Dihitung dengan tiga agregat, bukan panggilan service per obat: 127 obat berarti 127 panggilan
- * dan tiga di antaranya menyentuh tabel yang sama.
- *
- * Bentuk halamannya sama dengan Rekap dan Fast/Slow Moving: filter, tiga aksi header, ringkasan,
- * lalu tabel (`LaporanSeragam`).
- */
 class LaporanStokObat extends Page implements HasSchemas
 {
     use HasPageShield;
@@ -94,7 +81,6 @@ class LaporanStokObat extends Page implements HasSchemas
 
         [$mulai, $sampai] = $this->periode();
 
-        // Stok awal = seluruh mutasi sebelum periode; masuk/keluar = mutasi di dalam periode.
         $awal = $this->mutasi(null, $mulai->copy()->subDay());
         $masuk = $this->mutasi($mulai, $sampai, 'D');
         $keluar = $this->mutasi($mulai, $sampai, 'C');
@@ -119,16 +105,10 @@ class LaporanStokObat extends Page implements HasSchemas
                     'akhir' => $stokAwal + $jumlahMasuk - $jumlahKeluar,
                 ];
             })
-            // Obat tanpa mutasi apa pun dan tanpa saldo hanya memanjangkan laporan.
             ->filter(fn (array $r): bool => $r['awal'] !== 0 || $r['masuk'] !== 0 || $r['keluar'] !== 0)
             ->values();
     }
 
-    /**
-     * Saldo atau mutasi per obat. Tanpa `$tipe` hasilnya saldo bersih (D dikurangi C).
-     *
-     * @return array<int, int>
-     */
     private function mutasi(?Carbon $mulai, Carbon $sampai, ?string $tipe = null): array
     {
         $query = MedicineStock::query()
@@ -152,7 +132,6 @@ class LaporanStokObat extends Page implements HasSchemas
             ->all();
     }
 
-    /** @return array{0: Carbon, 1: Carbon} */
     private function periode(): array
     {
         return [
@@ -183,7 +162,6 @@ class LaporanStokObat extends Page implements HasSchemas
         ];
     }
 
-    /** @return array<int, string> */
     public function kolomPencarian(): array
     {
         return ['code', 'name', 'unit'];

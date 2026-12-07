@@ -11,10 +11,6 @@ use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 
-/**
- * Master obat versi ramping (rencana-revisi-2026-09 §1.3): lima field diketik,
- * tidak ada rupiah. Kode dibuat model saat simpan; harga hidup di transaksi.
- */
 class MedicineForm
 {
     public static function configure(Schema $schema): Schema
@@ -116,10 +112,6 @@ class MedicineForm
         return $unitId ? (string) Unit::query()->whereKey($unitId)->value('name') : '';
     }
 
-    /**
-     * Isi min_stock dengan bawaan per satuan hanya bila user belum mengetiknya sendiri
-     * (masih kosong, atau masih sama dengan bawaan sebelumnya).
-     */
     protected static function refreshDefaultMinStock(callable $set, callable $get): void
     {
         $unitId = $get('unit_id') ? (int) $get('unit_id') : null;

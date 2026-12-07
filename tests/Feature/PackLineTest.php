@@ -2,7 +2,6 @@
 
 use App\Filament\Forms\PackLine;
 
-/** Harga per kemasan bertopeng rupiah (41.000) harus terbaca sebagai angka di semua jalur PackLine. */
 it('membaca harga bertopeng, desimal koma, dan angka polos', function ($input, $expected) {
     expect(PackLine::toNumber($input))->toBe($expected);
 })->with([

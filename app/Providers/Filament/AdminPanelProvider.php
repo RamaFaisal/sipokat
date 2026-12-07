@@ -50,8 +50,6 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([
-                // Baris 1: empat angka ringkas. Baris 2: tiga widget tabel sejajar.
-                // Baris 3: grafik penjualan (K2).
                 RingkasanStatWidget::class,
                 LowStockMedicinesWidget::class,
                 ExpiringMedicinesWidget::class,

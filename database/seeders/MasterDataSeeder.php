@@ -10,7 +10,6 @@ class MasterDataSeeder extends Seeder
 {
     public function run(): void
     {
-        // Seed Units kunci pada alias (kode yang tercetak di faktur PBF); Flask lama diganti nama Botol.
         $units = [
             ['alias' => 'PCS', 'name' => 'Pcs'],
             ['alias' => 'STR', 'name' => 'Strip'],
@@ -30,7 +29,6 @@ class MasterDataSeeder extends Seeder
             Unit::updateOrCreate(['alias' => $unit['alias']], $unit);
         }
 
-        // Seed Categories - 3 golongan sesuai data apotek, tidak dikelola lewat CRUD (Obat Bebas Terbatas dilebur ke Obat Bebas)
         $categories = [
             ['name' => 'Obat Bebas', 'alias' => 'OBB', 'description' => 'Obat yang dapat dibeli bebas tanpa resep dokter'],
             ['name' => 'Obat Keras', 'alias' => 'OBK', 'description' => 'Obat yang penyerahannya harus dengan resep dokter'],
@@ -40,6 +38,5 @@ class MasterDataSeeder extends Seeder
             MedicineCategories::updateOrCreate(['name' => $cat['name']], $cat);
         }
 
-        // PBF: lihat PbfJatengSeeder (daftar alamat PBF Dinkes Jawa Tengah).
     }
 }

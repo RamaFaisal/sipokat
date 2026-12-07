@@ -7,10 +7,6 @@ use Filament\Actions\Imports\ImportColumn;
 use Filament\Actions\Imports\Importer;
 use Filament\Actions\Imports\Models\Import;
 
-/**
- * Import master PBF. Tanpa kolom kode: kode dibuat model dari inisial nama saat
- * creating. PBF dikenali dari nama (dedup, tidak peka huruf besar).
- */
 class SupplierImporter extends Importer
 {
     protected static ?string $model = Supplier::class;
@@ -43,7 +39,6 @@ class SupplierImporter extends Importer
                 ->guess(['Fax', 'fax'])
                 ->example('(024) 8664123')
                 ->rules(['nullable', 'string', 'max:50']),
-            // Tanpa kolom status: PBF hasil import diaktifkan di resolveRecord().
         ];
     }
 
@@ -54,8 +49,6 @@ class SupplierImporter extends Importer
         return Supplier::query()
             ->whereRaw('LOWER(name) = ?', [strtolower($name)])
             ->first()
-            // Kolom status tidak lagi diimpor, sedangkan bawaan kolomnya di database 'inactive'.
-            // PBF hasil import harus langsung terpakai, jadi diaktifkan di sini.
             ?? new Supplier(['name' => $name, 'status' => 'active']);
     }
 

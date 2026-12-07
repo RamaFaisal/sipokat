@@ -32,9 +32,6 @@ class PurchaseOrdersTable
                     ->label('Tanggal pesan')
                     ->date(Tanggal::TAMPIL)
                     ->sortable(),
-                // Kode PBF, bukan nama: nama resmi PBF panjang sekali ("PT Millenium Pharmacon
-                // International Tbk") dan merebut lebar dari kolom lain. Nama penuh ada di tooltip,
-                // halaman detail, dan cetakan.
                 TextColumn::make('supplier.code')
                     ->label('PBF')
                     ->tooltip(fn (PurchaseOrder $record) => $record->supplier?->name)

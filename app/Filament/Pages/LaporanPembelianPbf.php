@@ -17,16 +17,6 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
-/**
- * Nilai pembelian dikelompokkan per PBF dalam satu periode (K7).
- *
- * Menjawab pertanyaan yang tidak terjawab menu mana pun: PBF mana yang paling banyak dipakai dan
- * berapa nilainya. Dihitung dari item penerimaan (harga sudah termasuk PPN, R13), bukan dari PO,
- * karena yang benar-benar dibeli adalah yang diterima.
- *
- * Bentuk halamannya sama dengan Rekap dan Fast/Slow Moving: filter, tiga aksi header, ringkasan,
- * lalu tabel (`LaporanSeragam`).
- */
 class LaporanPembelianPbf extends Page implements HasSchemas
 {
     use HasPageShield;
@@ -102,9 +92,6 @@ class LaporanPembelianPbf extends Page implements HasSchemas
             ->selectRaw('count(distinct receive_orders.id) as faktur')
             ->selectRaw('count(distinct receive_order_items.medicine_id) as ragam_obat')
             ->selectRaw('sum(receive_order_items.qty) as jumlah')
-            // Nilai dari pack_qty x pack_price (harga faktur), bukan qty x price: isi kemasan yang
-            // tidak habis dibagi membuat price (2 desimal) meleset dari nomor faktur asli. Baris
-            // lama tanpa pack_price dihitung balik dari price (round(price x pack_size)).
             ->selectRaw('sum(receive_order_items.pack_qty * COALESCE(receive_order_items.pack_price, ROUND(receive_order_items.price * receive_order_items.pack_size))) as nilai')
             ->orderByDesc('nilai')
             ->get()
@@ -123,7 +110,6 @@ class LaporanPembelianPbf extends Page implements HasSchemas
         return (float) $this->rows->sum('nilai');
     }
 
-    /** Porsi tiap PBF terhadap total pembelian periode itu. */
     public function porsi(float $nilai): float
     {
         $total = $this->totalNilai();
@@ -131,7 +117,6 @@ class LaporanPembelianPbf extends Page implements HasSchemas
         return $total > 0 ? round($nilai / $total * 100, 1) : 0.0;
     }
 
-    /** @return array{0: Carbon, 1: Carbon} */
     private function periode(): array
     {
         return [
@@ -166,7 +151,6 @@ class LaporanPembelianPbf extends Page implements HasSchemas
         ];
     }
 
-    /** @return array<int, string> */
     public function kolomPencarian(): array
     {
         return ['kode', 'nama'];

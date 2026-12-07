@@ -19,19 +19,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
-/**
- * Riwayat penyesuaian stok opname beserta nilai selisihnya (K7).
- *
- * Berguna sebagai bukti pengendalian: berapa sering fisik berbeda dari sistem, pada batch mana, dan
- * berapa nilainya. Satu baris per penyesuaian batch, bukan per dokumen opname, karena satu opname
- * bisa menyesuaikan banyak batch dengan arah yang berbeda.
- *
- * Nilai dihitung bertanda: penambahan (D) positif, pengurangan (C) negatif, memakai HPP yang
- * tersimpan pada baris itu.
- *
- * Bentuk halamannya sama dengan Rekap dan Fast/Slow Moving: filter, tiga aksi header, ringkasan,
- * lalu tabel (`LaporanSeragam`).
- */
 class LaporanOpname extends Page implements HasSchemas
 {
     use HasPageShield;
@@ -54,8 +41,6 @@ class LaporanOpname extends Page implements HasSchemas
     public function mount(): void
     {
         $this->data = [
-            // Opname dilakukan sesekali, bukan harian. Rentang bawaan 30 hari seperti laporan lain
-            // akan hampir selalu kosong, jadi bawaannya tahun berjalan.
             'period_start' => now()->startOfYear()->toDateString(),
             'period_end' => now()->toDateString(),
             'arah' => 'semua',
@@ -137,7 +122,6 @@ class LaporanOpname extends Page implements HasSchemas
             : $query;
     }
 
-    /** @return array{0: Carbon, 1: Carbon} */
     private function periode(): array
     {
         return [
@@ -171,7 +155,6 @@ class LaporanOpname extends Page implements HasSchemas
         ];
     }
 
-    /** @return array<int, string> */
     public function kolomPencarian(): array
     {
         return ['nomor', 'obat', 'batch', 'note'];

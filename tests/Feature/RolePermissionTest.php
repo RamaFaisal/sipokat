@@ -6,12 +6,6 @@ use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
-/**
- * Hak akses per peran sesuai Tabel 3.2 naskah (rencana-sidang-2026-10 §3 B1):
- * Admin akses penuh, Petugas Apotek operasional, Pemilik/Manajer baca-saja.
- * Berbeda dari PanelPagesRenderTest yang sengaja melewati otorisasi, tes ini justru
- * menguji otorisasinya jadi tidak ada `Gate::before`.
- */
 beforeEach(function () {
     seedMasterFixtures();
     $this->seed(RoleSeeder::class);
@@ -63,8 +57,6 @@ it('tidak memberi Petugas akses pengguna, peran, bobot SAW, dan pengaturan', fun
 it('memberi Petugas izin menjalankan perhitungan SPK', function () {
     $petugas = userWithRole(RoleSeeder::PETUGAS);
 
-    // Sejak snapshot SAW dihapus, membuka & memuat ulang peringkat tidak menulis apa pun,
-    // jadi cukup izin baca halaman.
     expect($petugas->can('View:SawCalculation'))->toBeTrue();
 });
 
@@ -89,6 +81,29 @@ it('memberi Pemilik dashboard, hasil SAW, dan laporan', function () {
         ->and($pemilik->can('Create:PurchaseOrder'))->toBeFalse();
 });
 
+it('tidak memberi Petugas menu Laporan karena use case Lihat Laporan milik Admin dan Pemilik', function () {
+    $petugas = userWithRole(RoleSeeder::PETUGAS);
+
+    expect($petugas->can('View:LaporanRekap'))->toBeFalse()
+        ->and($petugas->can('View:LaporanMoving'))->toBeFalse()
+        ->and($petugas->can('View:LaporanKedaluwarsa'))->toBeFalse()
+        ->and($petugas->can('View:MedicineStockDetail'))->toBeTrue()
+        ->and($petugas->can('ViewAny:MedicineStock'))->toBeTrue();
+});
+
+it('tidak membuka daftar transaksi dan master untuk Pemilik', function () {
+    $pemilik = userWithRole(RoleSeeder::PEMILIK);
+
+    expect($pemilik->can('ViewAny:Order'))->toBeFalse()
+        ->and($pemilik->can('ViewAny:PurchaseOrder'))->toBeFalse()
+        ->and($pemilik->can('ViewAny:ReceiveOrder'))->toBeFalse()
+        ->and($pemilik->can('ViewAny:MedicineStockOpname'))->toBeFalse()
+        ->and($pemilik->can('ViewAny:Medicine'))->toBeFalse()
+        ->and($pemilik->can('ViewAny:Supplier'))->toBeFalse()
+        ->and($pemilik->can('ViewAny:MedicineStock'))->toBeTrue()
+        ->and($pemilik->can('View:MedicineStockDetail'))->toBeTrue();
+});
+
 it('menolak Petugas membuka halaman yang bukan haknya', function (string $path) {
     $this->actingAs(userWithRole(RoleSeeder::PETUGAS));
 
@@ -97,6 +112,8 @@ it('menolak Petugas membuka halaman yang bukan haknya', function (string $path) 
     'tambah obat' => 'medicines/create',
     'daftar pengguna' => 'users',
     'pengaturan umum' => 'manage-general-settings',
+    'laporan rekap' => 'laporan-rekap',
+    'laporan kedaluwarsa' => 'laporan-kedaluwarsa',
 ]);
 
 it('mengizinkan Petugas membuka halaman operasionalnya', function (string $path) {
@@ -111,7 +128,7 @@ it('mengizinkan Petugas membuka halaman operasionalnya', function (string $path)
     'daftar obat' => 'medicines',
 ]);
 
-it('menolak Pemilik membuka halaman yang mengubah data', function (string $path) {
+it('menolak Pemilik membuka halaman transaksi dan master', function (string $path) {
     $this->actingAs(userWithRole(RoleSeeder::PEMILIK));
 
     $this->get('/admin/'.$path)->assertForbidden();
@@ -119,6 +136,8 @@ it('menolak Pemilik membuka halaman yang mengubah data', function (string $path)
     'penjualan baru' => 'orders/create',
     'penerimaan baru' => 'receive-orders/create',
     'tambah obat' => 'medicines/create',
+    'daftar penjualan' => 'orders',
+    'daftar obat' => 'medicines',
 ]);
 
 it('mengizinkan Pemilik melihat bobot SAW tetapi bukan mengubahnya', function () {
@@ -139,8 +158,8 @@ it('mengizinkan Pemilik memantau tanpa mengubah', function (string $path) {
 })->with([
     'dashboard' => '',
     'hitung prioritas' => 'saw-calculation',
-    'daftar obat' => 'medicines',
-    // Boleh melihat bobot yang dipakai, tidak boleh mengubahnya (lihat dataset di atas).
+    'laporan rekap' => 'laporan-rekap',
+    'stok obat' => 'medicine-stocks',
     'bobot SAW' => 'saw-criterias',
 ]);
 
@@ -177,3 +196,34 @@ it('idempoten: seeder peran dijalankan dua kali tidak menggandakan izin', functi
     expect(Role::findByName(RoleSeeder::PETUGAS)->permissions()->count())->toBe($sebelum)
         ->and(Role::where('name', RoleSeeder::PETUGAS)->count())->toBe(1);
 });
+
+function sidebarMenu(string $html): array
+{
+    preg_match('/<aside.*?<\/aside>/s', $html, $aside);
+    preg_match_all('/fi-sidebar-(?:group-label|item-label)[^>]*>\s*(.*?)\s*</s', $aside[0] ?? '', $labels);
+
+    return array_map(fn (string $s) => trim(html_entity_decode($s)), $labels[1]);
+}
+
+it('menampilkan menu sesuai use case tiap peran', function (string $role, array $menu) {
+    $this->seed(\Database\Seeders\SawCriteriaSeeder::class);
+
+    $html = $this->actingAs(userWithRole($role))->get('/admin')->assertOk()->getContent();
+
+    expect(sidebarMenu($html))->toBe($menu);
+})->with([
+    'petugas' => [RoleSeeder::PETUGAS, [
+        'Dasbor',
+        'Inventory', 'Kartu Stok Obat', 'Stok Opname',
+        'SPK Restock', 'Kriteria SAW', 'Hitung Prioritas Restock',
+        'Penjualan', 'Penjualan',
+        'Pembelian', 'Purchase Order', 'Receive Order',
+        'Master Data', 'Satuan Obat', 'Supplier', 'Obat',
+    ]],
+    'pemilik' => [RoleSeeder::PEMILIK, [
+        'Dasbor',
+        'Laporan',
+        'Inventory', 'Kartu Stok Obat',
+        'SPK Restock', 'Kriteria SAW', 'Hitung Prioritas Restock',
+    ]],
+]);

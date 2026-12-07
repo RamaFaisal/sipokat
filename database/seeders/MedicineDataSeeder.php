@@ -5,13 +5,6 @@ namespace Database\Seeders;
 use App\Services\RealDataImporter;
 use Illuminate\Database\Seeder;
 
-/**
- * 127 obat riil Apotek Anugrah Husada (rencana-revisi-2026-09 D5). Sumbernya salinan
- * `storage/app/import/master-data-obat.csv` (berkas lokal, tidak ikut git
- * lihat storage/app/.gitignore) di `database/seeders/data`, supaya master data ikut
- * termuat lewat `db:seed` di server manapun, bukan bergantung berkas yang harus
- * disalin manual. Aman dijalankan berulang (upsert berdasar nama ternormalisasi, M6).
- */
 class MedicineDataSeeder extends Seeder
 {
     public function run(RealDataImporter $importer): void
@@ -26,7 +19,7 @@ class MedicineDataSeeder extends Seeder
 
         $rows = [];
         $handle = fopen($path, 'r');
-        fgetcsv($handle); // header: Nama Obat,Kategori,Satuan Jual,Kemasan Pembelian,Isi Per Kemasan,Stok Minimum
+        fgetcsv($handle);
         $rowNumber = 1;
         while (($data = fgetcsv($handle)) !== false) {
             $rowNumber++;

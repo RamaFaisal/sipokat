@@ -3,11 +3,6 @@
 use App\Models\Medicine;
 use App\Models\Unit;
 
-/**
- * Karakterisasi master obat versi ramping (rencana-revisi-2026-09 Bagian 1):
- * kode sekuensial, bawaan min_stock per satuan, normalisasi nama,
- * dan harga perkiraan PO dari RO terakhir.
- */
 beforeEach(function () {
     seedMasterFixtures();
 });
@@ -19,7 +14,7 @@ it('membuat kode OBT#### berurutan dan tidak memakai ulang nomor obat yang dihap
     expect($a->code)->toBe('OBT0001')
         ->and($b->code)->toBe('OBT0002');
 
-    $b->delete(); // soft delete
+    $b->delete();
 
     expect(makeMedicine()->code)->toBe('OBT0003');
 });
@@ -82,7 +77,7 @@ it('mengabaikan RO yang sudah dihapus saat mencari harga terakhir', function () 
 it('menampilkan pratinjau kode di form tambah, menetapkannya saat simpan, dan tidak bisa diubah dari form edit', function () {
     \Illuminate\Support\Facades\Gate::before(fn () => true);
     $this->actingAs(\App\Models\User::factory()->create());
-    makeMedicine(); // OBT0001 sudah terpakai
+    makeMedicine();
 
     $create = \Livewire\Livewire::test(\App\Filament\Resources\Medicines\Pages\CreateMedicine::class)
         ->assertSchemaStateSet(['code' => 'OBT0002']);

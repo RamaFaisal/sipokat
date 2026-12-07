@@ -10,17 +10,6 @@ use BezhanSalleh\FilamentShield\Traits\HasWidgetShield;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Carbon;
 
-/**
- * Empat angka ringkas dashboard, dengan markup dan kelas milik sendiri.
- *
- * Bukan `StatsOverviewWidget` bawaan. Di sana tata letaknya ditentukan variabel CSS
- * (`--cols-default`, `--cols-md`) beserta kelas `fi-grid-cols` milik paket, sehingga jumlah kolom
- * per lebar layar dan jarak antar kartu hanya bisa diubah dengan menimpa aturan paket dari luar.
- * Di sini gridnya ditulis langsung di blade sebagai kelas Tailwind biasa, jadi satu tempat saja
- * yang menentukan keduanya dan hasilnya bisa dibaca tanpa menelusuri CSS vendor.
- *
- * Nama kelas sengaja tidak diubah supaya izin Shield `View:RingkasanStatWidget` tetap berlaku.
- */
 class RingkasanStatWidget extends Widget
 {
     use HasWidgetShield;
@@ -31,9 +20,6 @@ class RingkasanStatWidget extends Widget
 
     protected string $view = 'filament.widgets.ringkasan-stat';
 
-    /**
-     * @return array<int, array{label: string, nilai: string, keterangan: string, ikon: string, warna: string}>
-     */
     public function kartu(): array
     {
         return [
@@ -44,7 +30,6 @@ class RingkasanStatWidget extends Widget
         ];
     }
 
-    /** @return array{label: string, nilai: string, keterangan: string, ikon: string, warna: string} */
     private function totalObat(): array
     {
         $jumlah = Medicine::where('status', 'active')->count();
@@ -58,7 +43,6 @@ class RingkasanStatWidget extends Widget
         ];
     }
 
-    /** @return array{label: string, nilai: string, keterangan: string, ikon: string, warna: string} */
     private function stokKritis(): array
     {
         $jumlah = Medicine::where('status', 'active')
@@ -74,12 +58,10 @@ class RingkasanStatWidget extends Widget
         ];
     }
 
-    /** @return array{label: string, nilai: string, keterangan: string, ikon: string, warna: string} */
     private function mendekatiEd(): array
     {
         $hariIni = Carbon::now()->startOfDay();
 
-        // F5: hanya lapisan (batch) yang masih bersisa, dihitung per obat.
         $jumlah = MedicineStock::layers()
             ->withRemainingStock()
             ->whereNotNull('expired_date')
@@ -100,7 +82,6 @@ class RingkasanStatWidget extends Widget
         ];
     }
 
-    /** @return array{label: string, nilai: string, keterangan: string, ikon: string, warna: string} */
     private function penjualanBulanIni(): array
     {
         $total = Order::query()
@@ -117,12 +98,6 @@ class RingkasanStatWidget extends Widget
         ];
     }
 
-    /**
-     * Kelas warna ditulis utuh, bukan dirangkai dari potongan.
-     *
-     * Tailwind memindai berkas ini dan hanya menghasilkan kelas yang tertulis lengkap; rangkaian
-     * seperti "text-{$warna}-600" tidak akan pernah ikut terkompilasi dan warnanya hilang diam-diam.
-     */
     public function kelasWarna(string $warna): string
     {
         return match ($warna) {

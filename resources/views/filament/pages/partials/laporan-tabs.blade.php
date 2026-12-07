@@ -1,4 +1,3 @@
-{{-- Tab menu Laporan: satu entri sidebar, laporan lain dicapai dari sini (K7). --}}
 @php($tabs = \App\Support\MenuLaporan::untukPengguna($halamanAktif))
 
 @if (count($tabs) > 1)

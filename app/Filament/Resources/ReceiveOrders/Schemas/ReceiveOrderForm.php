@@ -21,14 +21,6 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Validation\Rule;
 
-/**
- * Penerimaan = satu faktur PBF (rencana-revisi-2026-09 Bagian 2).
- *
- * Header: nomor RO, nomor faktur (unik per PBF), PBF, tanggal terima, PO opsional.
- * Dari PO petugas mencentang item yang ada di faktur (R9); baris di luar PO boleh ditambah (R11).
- * Baris: kemasan → dikonversi ke satuan jual (R1); batch dan ED bulan-tahun wajib (R3, R4);
- * ED disimpan tanggal 1 dan harus lewat dari tanggal terima (Q4).
- */
 class ReceiveOrderForm
 {
     public static function configure(Schema $schema): Schema
@@ -36,7 +28,6 @@ class ReceiveOrderForm
         return $schema
             ->components([
                 Section::make('Faktur')
-                    // Baris 1: Nomor RO · Dari PO (2 kolom); baris 2: PBF · Nomor faktur · Tanggal terima (3 kolom).
                     ->columns(6)
                     ->columnSpanFull()
                     ->schema([
@@ -120,8 +111,6 @@ class ReceiveOrderForm
 
                 Section::make('Item faktur')
                     ->columnSpanFull()
-                    // Batas koreksi (R8) ditampilkan sebelum ditabrak. Hanya saat mengedit: pada
-                    // penerimaan baru belum ada stok terpakai, jadi kalimat ini cuma jadi teks mati.
                     ->description(fn (?ReceiveOrder $record): ?string => $record === null ? null :
                         'Batch, kedaluwarsa, dan harga boleh diubah kapan saja. Jumlah hanya boleh diturunkan'
                         .' sampai batas yang sudah terjual, dan baris yang batch-nya sudah terjual tidak bisa'
@@ -152,7 +141,6 @@ class ReceiveOrderForm
                                     ->columnSpan(2)
                                     ->rules([
                                         fn (Get $get): Closure => function (string $attribute, $value, Closure $fail) use ($get) {
-                                            // Q6: baris dari PO tidak boleh melebihi sisa PO (dalam satuan jual).
                                             if (! $get('from_po')) {
                                                 return;
                                             }
@@ -195,7 +183,6 @@ class ReceiveOrderForm
                             ->mutateRelationshipDataBeforeCreateUsing(fn (array $data) => self::dehydrateItem($data))
                             ->mutateRelationshipDataBeforeSaveUsing(fn (array $data) => self::dehydrateItem($data))
                             ->mutateRelationshipDataBeforeFillUsing(fn (array $data) => self::hydrateItem($data))
-                            // Tambah/hapus baris → hitung ulang total (perubahan di dalam baris ditangani PackLine).
                             ->live()
                             ->afterStateUpdated(fn (Get $get, Set $set) => $set('estimated_total', PackLine::estimatedTotal($get('items') ?? []))),
                     ]),
@@ -212,7 +199,6 @@ class ReceiveOrderForm
             ]);
     }
 
-    /** Opsi centang: item PO yang masih bersisa. */
     public static function poRemainingOptions($poId): array
     {
         $po = $poId ? PurchaseOrder::with(['items.medicine.unit'])->find($poId) : null;
@@ -241,7 +227,6 @@ class ReceiveOrderForm
         return $options;
     }
 
-    /** Bangun/buang baris dari centang PO; baris di luar PO tidak disentuh. */
     public static function syncItemsFromPo(Get $get, Set $set, array $checked): void
     {
         $poId = $get('purchase_order_id');
@@ -254,7 +239,6 @@ class ReceiveOrderForm
         $remaining = $po->remainingByMedicine();
         $items = $get('items') ?? [];
 
-        // Buang baris PO yang tidak lagi dicentang, dan baris kosong bawaan repeater.
         $items = array_filter($items, fn ($row) => ! empty($row['from_po'])
             ? in_array((int) ($row['medicine_id'] ?? 0), $checked, true)
             : filled($row['medicine_id'] ?? null));
@@ -270,7 +254,6 @@ class ReceiveOrderForm
             $packSize = max(1, (int) $poItem->pack_size);
             $medicineUnitId = (int) $poItem->medicine?->unit_id;
 
-            // Sisa habis dibagi isi kemasan PO → tampil dalam kemasan; kalau tidak → eceran (satuan jual).
             if ($sisa % $packSize === 0) {
                 $packUnitId = $poItem->pack_unit_id;
                 $packQty = intdiv($sisa, $packSize);
@@ -322,7 +305,6 @@ class ReceiveOrderForm
     public static function hydrateItem(array $data): array
     {
         $data = PackLine::hydrate($data);
-        // Nilai input MM-YYYY, bukan teks tampilan: diurai balik oleh parseExpiredMonth().
         $data['expired_month'] = isset($data['expired_date']) ? Carbon::parse($data['expired_date'])->format('m-Y') : null;
 
         return $data;

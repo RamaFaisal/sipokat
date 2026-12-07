@@ -5,11 +5,6 @@ use App\Models\Order;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 
-/**
- * Halaman lihat penjualan memakai infolist sendiri (butir 2). Sebelumnya halaman ini menumpang
- * skema form, sehingga Subtotal, Batch, dan Total selalu kosong: ketiganya medan bantu yang
- * `dehydrated(false)` dan hanya terisi saat mengetik di form tambah.
- */
 beforeEach(function () {
     seedMasterFixtures();
     Gate::before(fn () => true);
@@ -21,7 +16,6 @@ it('menampilkan total, subtotal, dan batch yang sesungguhnya terpakai', function
     receiveInto($obat, 10, today()->addMonths(6)->startOfMonth()->toDateString(), 'B-LAMA');
     receiveInto($obat, 10, today()->addMonths(18)->startOfMonth()->toDateString(), 'B-BARU');
 
-    // 12 satuan: 10 dari batch ED terdekat, sisanya 2 dari batch berikutnya (FEFO).
     $order = sellFrom($obat, 12);
 
     $halaman = $this->get("/admin/orders/{$order->id}");
@@ -47,9 +41,8 @@ it('menampilkan catatan yang tersimpan', function () {
 it('membaca batch dari kartu stok, bukan dari pratinjau stok hari ini', function () {
     $obat = makeMedicine();
     receiveInto($obat, 5, today()->addMonths(6)->startOfMonth()->toDateString(), 'B-HABIS');
-    $order = sellFrom($obat, 5); // batch B-HABIS terpakai habis
+    $order = sellFrom($obat, 5);
 
-    // Penerimaan sesudahnya: pratinjau FEFO hari ini akan menunjuk batch baru, bukan B-HABIS.
     receiveInto($obat, 20, today()->addMonths(24)->startOfMonth()->toDateString(), 'B-SETELAH');
 
     $this->get("/admin/orders/{$order->id}")
