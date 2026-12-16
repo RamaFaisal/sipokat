@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ReceiveOrderItem extends Model
@@ -14,16 +15,19 @@ class ReceiveOrderItem extends Model
         'receive_order_id',
         'medicine_id',
         'medicine_name',
+        'pack_unit_id',
+        'pack_size',
+        'pack_qty',
         'qty',
         'price',
+        'pack_price',
         'batch_number',
-        'manufacture_date',
         'expired_date',
     ];
 
     protected $casts = [
         'price' => 'decimal:2',
-        'manufacture_date' => 'date',
+        'pack_price' => 'decimal:2',
         'expired_date' => 'date',
     ];
 
@@ -35,5 +39,15 @@ class ReceiveOrderItem extends Model
     public function medicine(): BelongsTo
     {
         return $this->belongsTo(Medicine::class);
+    }
+
+    public function packUnit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class, 'pack_unit_id');
+    }
+
+    public function layer(): HasOne
+    {
+        return $this->hasOne(MedicineStock::class, 'receive_order_item_id')->where('type_account', 'D');
     }
 }

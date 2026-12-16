@@ -13,17 +13,17 @@ class PurchaseOrderItem extends Model
     protected $fillable = [
         'purchase_order_id',
         'medicine_id',
-        'description',
+        'pack_unit_id',
+        'pack_size',
+        'pack_qty',
         'qty',
         'price',
-        'discount',
-        'total',
+        'pack_price',
     ];
 
     protected $casts = [
         'price' => 'decimal:2',
-        'total' => 'decimal:2',
-        'discount' => 'double',
+        'pack_price' => 'decimal:2',
     ];
 
     public function purchaseOrder(): BelongsTo
@@ -34,5 +34,10 @@ class PurchaseOrderItem extends Model
     public function medicine(): BelongsTo
     {
         return $this->belongsTo(Medicine::class);
+    }
+
+    public function packUnit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class, 'pack_unit_id');
     }
 }

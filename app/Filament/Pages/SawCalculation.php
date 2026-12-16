@@ -2,13 +2,18 @@
 
 namespace App\Filament\Pages;
 
-use App\Models\SawCalculation as SawCalculationModel;
-use App\Models\SawCalculationResult;
-use App\Models\SawCriteria;
+use App\Filament\Resources\PurchaseOrders\Schemas\PurchaseOrderForm;
+use App\Models\Medicine;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseOrderItem;
+use App\Models\Supplier;
 use App\Services\SawCalculationService;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
@@ -20,15 +25,16 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
-use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Fluent;
 
-class SawCalculation extends Page implements HasTable, HasSchemas
+class SawCalculation extends Page implements HasSchemas, HasTable
 {
+    use HasPageShield;
     use InteractsWithSchemas;
     use InteractsWithTable;
-    use HasPageShield;
 
     protected string $view = 'filament.pages.saw-calculation';
 
@@ -44,42 +50,76 @@ class SawCalculation extends Page implements HasTable, HasSchemas
 
     public ?array $data = [];
 
-    public ?SawCalculationModel $latest = null;
+    protected ?array $result = null;
 
     public function mount(): void
     {
         $this->data = [
-            'period_start' => now()->subDays(30)->toDateString(),
-            'period_end' => now()->toDateString(),
+            'period_start' => today()->subDays(29)->toDateString(),
+            'period_end' => today()->toDateString(),
         ];
-
-        $this->refreshLatest();
     }
 
-    protected function refreshLatest(): void
+    protected function result(): array
     {
-        $this->latest = SawCalculationModel::orderByDesc('calculated_at')->first();
+        if ($this->result !== null) {
+            return $this->result;
+        }
+
+        $start = Carbon::parse($this->data['period_start'] ?? today()->subDays(29)->toDateString());
+
+        try {
+            return $this->result = app(SawCalculationService::class)->calculateCached($start, today());
+        } catch (\Throwable $e) {
+            $this->result = [
+                'period_start' => $start,
+                'period_end' => today(),
+                'calculated_at' => now(),
+                'criteria' => [],
+                'column_stats' => [],
+                'total_alternatives' => 0,
+                'excluded_count' => 0,
+                'rows' => [],
+                'error' => $e->getMessage(),
+            ];
+
+            return $this->result;
+        }
+    }
+
+    public function summary(): array
+    {
+        $result = $this->result();
+
+        return [
+            'calculated_at' => $result['calculated_at'],
+            'period_start' => $result['period_start'],
+            'period_end' => $result['period_end'],
+            'total_alternatives' => $result['total_alternatives'],
+            'excluded_count' => $result['excluded_count'],
+            'error' => $result['error'] ?? null,
+        ];
     }
 
     public function form(Schema $schema): Schema
     {
         return $schema
             ->components([
-                Section::make('Parameter Periode')
-                    ->description('Periode permintaan/penjualan (C2) yang akan diagregasi dari Orders. Default 30 hari ke belakang.')
+                Section::make('Periode Permintaan (C2)')
+                    ->description('Penjualan dalam periode ini diproyeksikan ke ekuivalen 30 hari. "Sampai" selalu hari ini; ubah "Dari" bila perlu (bawaan 30 hari).')
                     ->columns(2)
                     ->schema([
                         DatePicker::make('period_start')
-                            ->label('Mulai')
+                            ->label('Dari')
                             ->required()
                             ->native(false)
-                            ->maxDate(now()),
+                            ->maxDate(today()),
                         DatePicker::make('period_end')
                             ->label('Sampai')
                             ->required()
                             ->native(false)
-                            ->maxDate(now())
-                            ->afterOrEqual('period_start'),
+                            ->disabled()
+                            ->dehydrated(),
                     ]),
             ])
             ->statePath('data');
@@ -87,39 +127,66 @@ class SawCalculation extends Page implements HasTable, HasSchemas
 
     public function table(Table $table): Table
     {
-        $calculationId = $this->latest?->id ?? 0;
+        $result = $this->result();
+        $ordered = $this->orderedMedicineIds();
 
         return $table
-            ->query(fn (): Builder => SawCalculationResult::query()
-                ->where('saw_calculation_id', $calculationId)
-                ->with('medicine:id,code,name'))
-            ->defaultSort('rank')
+            ->records(function (?string $search, ?string $sortColumn, ?string $sortDirection) use ($result): Collection {
+                $rows = collect($result['rows']);
+
+                if (filled($search)) {
+                    $needle = mb_strtolower($search);
+                    $rows = $rows->filter(fn (array $row): bool => str_contains(mb_strtolower((string) $row['code']), $needle)
+                        || str_contains(mb_strtolower((string) $row['name']), $needle));
+                }
+
+                if (filled($sortColumn) && $rows->isNotEmpty() && array_key_exists($sortColumn, $rows->first())) {
+                    $rows = $sortDirection === 'desc'
+                        ? $rows->sortByDesc($sortColumn)
+                        : $rows->sortBy($sortColumn);
+                }
+
+                return $rows->values();
+            })
             ->columns([
                 TextColumn::make('rank')
-                    ->label('#')
+                    ->label('Tingkat')
+                    ->tooltip('Peringkat padat: obat dengan Nilai Prioritas sama berada di tingkat yang sama.')
+                    ->badge()
+                    ->color(fn ($state) => match (true) {
+                        (int) $state <= 3 => 'danger',
+                        (int) $state <= 7 => 'warning',
+                        default => 'gray',
+                    })
                     ->sortable(),
-                TextColumn::make('medicine.code')
+                TextColumn::make('code')
                     ->label('Kode')
                     ->searchable(),
-                TextColumn::make('medicine.name')
+                TextColumn::make('name')
                     ->label('Nama Obat')
                     ->searchable()
-                    ->wrap(),
+                    ->wrap()
+                    ->description(fn (array $record) => in_array($record['medicine_id'], $ordered, true) ? 'Sudah dipesan (PO terbuka)' : null)
+                    ->icon(fn (array $record) => in_array($record['medicine_id'], $ordered, true) ? Heroicon::OutlinedShoppingCart : null)
+                    ->iconColor('info'),
                 TextColumn::make('c1_raw')
-                    ->label('Stok')
-                    ->numeric()
+                    ->label('Stok / Min (C1)')
+                    ->tooltip('Rasio stok tersedia terhadap batas minimum obat')
+                    ->state(fn (array $record) => $record['c1_stock'] === null
+                    ? number_format((float) $record['c1_raw'], 2, ',', '.')
+                    : sprintf('%d / %d = %s', $record['c1_stock'], $record['c1_min_stock'], number_format((float) $record['c1_raw'], 2, ',', '.')))
                     ->alignEnd(),
                 TextColumn::make('c2_raw')
-                    ->label('Permintaan/Bln')
-                    ->numeric()
+                    ->label('Permintaan/Bln (C2)')
+                    ->numeric(decimalPlaces: 0)
                     ->alignEnd(),
                 TextColumn::make('c3_raw')
-                    ->label('Sisa ED (hari)')
-                    ->numeric()
-                    ->placeholder('—')
+                    ->label('Sisa ED hari (C3)')
+                    ->tooltip('Batch terjauh yang masih bersisa; 0 = stok tersedia habis')
+                    ->numeric(decimalPlaces: 0)
                     ->alignEnd(),
                 TextColumn::make('c4_raw')
-                    ->label('Harga Beli')
+                    ->label('HPP (C4)')
                     ->money('IDR')
                     ->alignEnd(),
                 TextColumn::make('preference_value')
@@ -133,70 +200,134 @@ class SawCalculation extends Page implements HasTable, HasSchemas
                 ViewAction::make()
                     ->label('Detail Hitungan')
                     ->icon(Heroicon::OutlinedCalculator)
-                    ->modalHeading(fn (SawCalculationResult $record) => 'Detail SAW: ' . ($record->medicine->name ?? '-'))
-                    ->modalDescription('Breakdown perhitungan V_i step-by-step sesuai Bab 3.4.4 proposal.')
+                    ->modalHeading(fn (array $record) => 'Detail SAW: '.($record['name'] ?? '-'))
+                    ->modalDescription('Rincian perhitungan V_i langkah demi langkah sesuai Bab 3.4.3–3.4.4.')
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Tutup')
                     ->modalWidth('5xl')
-                    ->modalContent(fn (SawCalculationResult $record) => view(
+                    ->modalContent(fn (array $record) => view(
                         'filament.pages.partials.saw-result-detail',
-                        ['result' => $record->load('medicine', 'calculation')]
+                        [
+                            'result' => new Fluent($record),
+                            'criteria' => collect($result['criteria'])->keyBy('code'),
+                            'columnStats' => $result['column_stats'],
+                            'periodStart' => $result['period_start'],
+                            'periodEnd' => $result['period_end'],
+                        ]
                     )),
+            ])
+            ->toolbarActions([
+                BulkAction::make('create_po')
+                    ->label('Buat PO dari yang dicentang')
+                    ->icon(Heroicon::OutlinedShoppingCart)
+                    ->color('primary')
+                    ->visible(fn (): bool => auth()->user()?->can('create', PurchaseOrder::class) ?? false)
+                    ->modalHeading('Buat PO')
+                    ->modalDescription('Setelah ketersediaan dikonfirmasi ke sales PBF. Jumlah bawaan = mengisi sampai batas minimum; ubah di halaman PO bila perlu.')
+                    ->schema([
+                        Select::make('supplier_id')
+                            ->label('PBF')
+                            ->options(fn () => Supplier::where('status', 'active')->orderBy('name')->pluck('name', 'id'))
+                            ->searchable()
+                            ->required(),
+                        DatePicker::make('po_date')
+                            ->label('Tanggal pesan')
+                            ->default(today())
+                            ->required(),
+                    ])
+                    ->action(function (Collection $records, array $data) {
+                        $medicineIds = $records
+                            ->map(fn ($record) => (int) (is_array($record) ? $record['medicine_id'] : $record->medicine_id))
+                            ->unique()
+                            ->values()
+                            ->all();
+
+                        $po = $this->createPurchaseOrder($medicineIds, (int) $data['supplier_id'], Carbon::parse($data['po_date']));
+
+                        Notification::make()
+                            ->success()
+                            ->title("PO {$po->po_number} dibuat")
+                            ->body($po->items()->count().' obat. Buka menu Purchase Order untuk menyesuaikan jumlah.')
+                            ->send();
+                    })
+                    ->deselectRecordsAfterCompletion(),
             ])
             ->paginated([10, 25, 50, 100])
             ->defaultPaginationPageOption(25);
     }
 
+    protected function createPurchaseOrder(array $medicineIds, int $supplierId, Carbon $poDate): PurchaseOrder
+    {
+        abort_unless(auth()->user()?->can('create', PurchaseOrder::class) ?? false, 403);
+
+        return DB::transaction(function () use ($medicineIds, $supplierId, $poDate) {
+            $po = PurchaseOrder::create([
+                'po_number' => PurchaseOrderForm::generatePONumber($poDate),
+                'supplier_id' => $supplierId,
+                'po_date' => $poDate->toDateString(),
+                'created_by' => auth()->id(),
+            ]);
+
+            foreach (Medicine::query()->whereKey($medicineIds)->get() as $medicine) {
+                $packSize = max(1, (int) $medicine->pack_size);
+                $packQty = (int) ceil(max(1, (int) $medicine->min_stock) / $packSize);
+                $unitPrice = $medicine->latestPurchasePrice() ?? 0;
+
+                PurchaseOrderItem::create([
+                    'purchase_order_id' => $po->id,
+                    'medicine_id' => $medicine->id,
+                    'pack_unit_id' => $medicine->pack_unit_id,
+                    'pack_size' => $packSize,
+                    'pack_qty' => $packQty,
+                    'qty' => $packQty * $packSize,
+                    'price' => $unitPrice,
+                ]);
+            }
+
+            return $po;
+        });
+    }
+
+    protected function orderedMedicineIds(): array
+    {
+        return PurchaseOrderItem::query()
+            ->whereHas('purchaseOrder', fn ($q) => $q->whereIn('status_receive_order', [PurchaseOrder::STATUS_PENDING, PurchaseOrder::STATUS_PARTIAL]))
+            ->pluck('medicine_id')
+            ->unique()
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('calculate')
-                ->label('Hitung Sekarang')
-                ->icon(Heroicon::OutlinedPlay)
+            Action::make('recalculate')
+                ->label('Muat Ulang')
+                ->icon(Heroicon::OutlinedArrowPath)
                 ->color('primary')
-                ->requiresConfirmation()
-                ->modalDescription('Hitung ulang SAW untuk seluruh obat aktif dan simpan sebagai snapshot baru?')
-                ->action('runCalculation'),
+                ->action(fn () => $this->recalculate()),
         ];
     }
 
-    public function runCalculation(): void
+    public function recalculate(): void
     {
-        $totalWeight = (float) SawCriteria::where('is_active', true)->sum('weight');
-        if (abs($totalWeight - 1.0) > 0.001) {
-            Notification::make()
-                ->danger()
-                ->title('Bobot tidak valid')
-                ->body('Total bobot kriteria aktif = ' . number_format($totalWeight, 3) . '. Harus = 1.000 sebelum SAW dijalankan.')
-                ->send();
+        $this->form->getState();
+        $this->result = null;
+        $this->resetTable();
+
+        $result = $this->result();
+
+        if (isset($result['error'])) {
+            Notification::make()->danger()->title('Gagal menghitung SAW')->body($result['error'])->persistent()->send();
+
             return;
         }
 
-        $data = $this->form->getState();
-
-        try {
-            $service = new SawCalculationService();
-            $calc = $service->execute(
-                Carbon::parse($data['period_start']),
-                Carbon::parse($data['period_end']),
-                'manual',
-                auth()->id(),
-            );
-
-            $this->refreshLatest();
-            $this->resetTable();
-
-            Notification::make()
-                ->success()
-                ->title('Perhitungan SAW selesai')
-                ->body("{$calc->total_alternatives} alternatif diranking. Snapshot ID #{$calc->id}.")
-                ->send();
-        } catch (\Throwable $e) {
-            Notification::make()
-                ->danger()
-                ->title('Gagal menghitung SAW')
-                ->body($e->getMessage())
-                ->send();
+        $body = "{$result['total_alternatives']} alternatif diranking.";
+        if ($result['excluded_count'] > 0) {
+            $body .= " {$result['excluded_count']} obat tanpa riwayat kartu stok dikecualikan.";
         }
+
+        Notification::make()->success()->title('Perhitungan SAW diperbarui')->body($body)->send();
     }
 }

@@ -36,23 +36,20 @@ class SawCriteria extends Model
         return $this->type === 'cost';
     }
 
-    /**
-     * Konversi nilai mentah ke skala 1-5 berdasarkan scale_rules.
-     * Format scale_rules: [{"min": null|number, "max": null|number, "score": 1..5}, ...]
-     * null = open-ended (min null = "≤ max", max null = "≥ min").
-     */
     public function convertToScore(int|float|null $rawValue): int
     {
         if ($rawValue === null) {
             return 0;
         }
 
-        foreach ($this->scale_rules ?? [] as $rule) {
-            $min = $rule['min'] ?? null;
-            $max = $rule['max'] ?? null;
+        $value = round((float) $rawValue, 2);
 
-            $matchMin = $min === null || $rawValue >= $min;
-            $matchMax = $max === null || $rawValue <= $max;
+        foreach ($this->scale_rules ?? [] as $rule) {
+            $min = isset($rule['min']) && $rule['min'] !== '' ? (float) $rule['min'] : null;
+            $max = isset($rule['max']) && $rule['max'] !== '' ? (float) $rule['max'] : null;
+
+            $matchMin = $min === null || $value >= $min;
+            $matchMax = $max === null || $value <= $max;
 
             if ($matchMin && $matchMax) {
                 return (int) ($rule['score'] ?? 0);
@@ -60,5 +57,10 @@ class SawCriteria extends Model
         }
 
         return 0;
+    }
+
+    public static function totalActiveWeight(): float
+    {
+        return round((float) static::query()->where('is_active', true)->sum('weight'), 3);
     }
 }

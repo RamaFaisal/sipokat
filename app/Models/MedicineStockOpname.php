@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\StockMovementService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -10,6 +11,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class MedicineStockOpname extends Model
 {
     use SoftDeletes;
+
+    public const CODE_PREFIX = 'OPM';
 
     protected $fillable = [
         'opname_number',
@@ -22,6 +25,14 @@ class MedicineStockOpname extends Model
     protected $casts = [
         'opname_date' => 'date',
     ];
+
+    protected static function booted(): void
+    {
+        static::deleting(function (MedicineStockOpname $doc) {
+            $movement = app(StockMovementService::class);
+            $movement->refreshStockStatus($movement->reverseOpname($doc));
+        });
+    }
 
     public function medicineStockOpnameItems(): HasMany
     {

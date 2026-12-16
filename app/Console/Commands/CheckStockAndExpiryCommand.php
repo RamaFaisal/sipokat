@@ -3,8 +3,10 @@
 namespace App\Console\Commands;
 
 use App\Models\Medicine;
-use App\Models\ReceiveOrderItem;
+use App\Models\MedicineStock;
 use App\Models\User;
+use App\Support\AmbangEd;
+use App\Services\StockMovementService;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Console\Command;
@@ -13,7 +15,7 @@ use Illuminate\Support\Carbon;
 class CheckStockAndExpiryCommand extends Command
 {
     protected $signature = 'sipokat:check-stock-and-expiry
-                            {--expiry-days=90 : Threshold sisa hari ED untuk peringatan}';
+                            {--expiry-days= : Threshold sisa hari ED; bawaan AmbangEd::PANTAU}';
 
     protected $description = 'Scan obat stok menipis/habis dan batch mendekati kedaluwarsa, kirim notifikasi ke semua user via database notification Filament.';
 
@@ -22,14 +24,24 @@ class CheckStockAndExpiryCommand extends Command
         $users = User::all();
 
         if ($users->isEmpty()) {
-            $this->warn('Tidak ada user — notifikasi tidak dikirim.');
+            $this->warn('Tidak ada user notifikasi tidak dikirim.');
+
             return self::SUCCESS;
         }
 
+        $this->refreshStockStatuses();
+
         $this->checkLowStock($users);
-        $this->checkExpiring($users, (int) $this->option('expiry-days'));
+        $this->checkExpiring($users, (int) ($this->option('expiry-days') ?: AmbangEd::PANTAU));
 
         return self::SUCCESS;
+    }
+
+    protected function refreshStockStatuses(): void
+    {
+        $ids = Medicine::query()->where('status', 'active')->pluck('id')->all();
+        app(StockMovementService::class)->refreshStockStatus($ids);
+        $this->info('Status stok dihitung ulang untuk '.count($ids).' obat.');
     }
 
     protected function checkLowStock($users): void
@@ -41,6 +53,7 @@ class CheckStockAndExpiryCommand extends Command
 
         if ($lowStock->isEmpty()) {
             $this->info('Low-stock: tidak ada obat menipis/habis.');
+
             return;
         }
 
@@ -68,17 +81,20 @@ class CheckStockAndExpiryCommand extends Command
         $today = Carbon::now()->startOfDay()->toDateString();
         $threshold = Carbon::now()->addDays($days)->toDateString();
 
-        $expiring = ReceiveOrderItem::query()
+        $expiring = MedicineStock::layers()
             ->whereNotNull('expired_date')
             ->whereBetween('expired_date', [$today, $threshold])
-            ->whereHas('receiveOrder')
             ->whereHas('medicine', fn ($q) => $q->where('status', 'active'))
+            ->withSum('consumptions', 'qty')
             ->with('medicine:id,name')
             ->orderBy('expired_date')
-            ->get();
+            ->get()
+            ->filter(fn (MedicineStock $layer) => $layer->remaining > 0)
+            ->values();
 
         if ($expiring->isEmpty()) {
             $this->info("Expiring: tidak ada batch mendekati ED (≤ {$days} hari).");
+
             return;
         }
 

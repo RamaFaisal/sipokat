@@ -3,9 +3,9 @@
 namespace App\Filament\Resources\MedicineStockOpnames\Tables;
 
 use App\Models\MedicineStockOpname;
+use App\Support\Tanggal;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 
@@ -21,17 +21,15 @@ class MedicineStockOpnamesTable
                     ->searchable(),
                 TextColumn::make('opname_date')
                     ->label('Tanggal Opname')
-                    ->dateTime('d F Y')
+                    ->date(Tanggal::TAMPIL)
                     ->sortable(),
                 TextColumn::make('creator.name')
-                    ->label('Dibuat Oleh')
+                    ->label('Dicatat Oleh')
                     ->searchable(),
             ])
             ->filters([
-                //
             ])
             ->recordActions([
-                //
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

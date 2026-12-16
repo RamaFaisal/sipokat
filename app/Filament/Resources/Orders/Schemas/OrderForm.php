@@ -2,8 +2,13 @@
 
 namespace App\Filament\Resources\Orders\Schemas;
 
+use App\Filament\Forms\PackLine;
 use App\Models\Medicine;
 use App\Models\Order;
+use App\Services\StockCardService;
+use App\Support\DocumentNumber;
+use App\Support\Tanggal;
+use Closure;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
@@ -11,9 +16,9 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
-use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Schema;
 use Filament\Support\RawJs;
 
 class OrderForm
@@ -22,168 +27,226 @@ class OrderForm
     {
         return $schema
             ->components([
-                Hidden::make('has_stock_error')
-                    ->default(false)
-                    ->dehydrated(true),
-                Section::make('Informasi Order')
+                Section::make('Penjualan')
+                    ->columns(2)
+                    ->columnSpanFull()
                     ->schema([
                         TextInput::make('order_code')
-                            ->label('Nomor Order')
+                            ->label('Nomor')
                             ->required()
                             ->readOnly()
                             ->dehydrated()
-                            ->default(self::generateOrderCode()),
+                            ->default(fn () => self::generateOrderCode()),
                         DatePicker::make('order_date')
                             ->label('Tanggal')
                             ->required()
-                            ->default(now()),
-                        TextInput::make('no_payment')
-                            ->label('Nomor Pembayaran')
-                            ->required()
-                            ->readOnly()
-                            ->dehydrated()
-                            ->default(self::generatePaymentNumber()),
-                    ])->columns(3)
-                    ->columnSpanFull(),
-                Section::make('Detail Item')
+                            ->default(now())
+                            ->maxDate(now())
+                            ->helperText('Alokasi batch selalu dari stok saat ini.'),
+                        Hidden::make('created_by')->default(fn () => auth()->id()),
+                    ]),
+
+                Section::make('Item')
+                    ->columnSpanFull()
                     ->schema([
                         Repeater::make('items')
                             ->relationship()
+                            ->hiddenLabel()
                             ->schema([
                                 Hidden::make('medicine_name'),
                                 Select::make('medicine_id')
                                     ->label('Obat')
-                                    ->options(fn () => Medicine::all()->mapWithKeys(fn ($medicine) => [$medicine->id => trim($medicine->name.' '.$medicine->dosage)]))
+                                    ->columnSpan(3)
+                                    ->options(fn () => Medicine::query()->where('status', 'active')->orderBy('name')->pluck('name', 'id'))
                                     ->searchable()
                                     ->required()
-                                    ->live(onBlur: true)
-                                    ->afterStateUpdated(function ($state, Set $set, Get $get) {
-                                        $medicine = Medicine::find($state);
-                                        $price = $medicine?->sale_price ?? 0;
-                                        $set('medicine_name', $medicine ? trim($medicine->name.' '.$medicine->dosage) : null);
-                                        $set('price', $price);
-                                        self::updateItemTotal($set, $get, $price);
-                                        self::updateGrandTotalFromItem($set, $get, $price);
+                                    ->live()
+                                    ->afterStateUpdated(function ($state, Get $get, Set $set) {
+                                        $set('medicine_name', $state ? Medicine::query()->whereKey($state)->value('name') : null);
+                                        $hpp = $state ? app(StockCardService::class)->currentHpp((int) $state) : null;
+                                        $set('price', $hpp);
+                                        self::syncRow($get, $set);
                                     }),
                                 TextInput::make('qty')
-                                    ->label('Qty')
+                                    ->label('Jumlah')
+                                    ->suffix(fn (Get $get) => self::unitName($get) ?: '-')
+                                    ->columnSpan(2)
                                     ->numeric()
+                                    ->integer()
+                                    ->minValue(1)
                                     ->default(1)
                                     ->required()
-                                    ->live(debounce: 500)
-                                    ->afterStateUpdated(function (Set $set, Get $get) {
-                                        self::updateItemTotal($set, $get);
-                                        self::updateGrandTotalFromItem($set, $get);
-                                    }),
+                                    ->live(onBlur: true)
+                                    ->afterStateUpdated(fn (Get $get, Set $set) => self::syncRow($get, $set))
+                                    ->rules([
+                                        fn (Get $get): Closure => function (string $attribute, $value, Closure $fail) use ($get) {
+                                            $medicineId = $get('medicine_id');
+                                            if (! $medicineId) {
+                                                return;
+                                            }
+                                            $available = app(StockCardService::class)->availableStock((int) $medicineId);
+                                            if ((int) $value > $available) {
+                                                $fail("Stok tersedia hanya {$available}.");
+                                            }
+                                        },
+                                    ]),
                                 TextInput::make('price')
-                                    ->label('Harga')
-                                    ->numeric()
+                                    ->label('Harga jual')
+                                    ->columnSpan(2)
+                                    ->mask(RawJs::make('$money($input, \',\', \'.\', 0)'))
+                                    ->stripCharacters('.')
+                                    ->inputMode('numeric')
+                                    ->rules(['numeric', 'min:0'])
+                                    ->prefix('Rp')
+                                    ->required()
+                                    ->live(onBlur: true)
+                                    ->afterStateUpdated(fn (Get $get, Set $set) => self::syncRow($get, $set))
+                                    ->helperText(fn (Get $get) => self::hppHint($get))
+                                    ->rules([
+                                        fn (Get $get): Closure => function (string $attribute, $value, Closure $fail) use ($get) {
+                                            $medicineId = $get('medicine_id');
+                                            if (! $medicineId) {
+                                                return;
+                                            }
+                                            $hpp = app(StockCardService::class)->currentHpp((int) $medicineId);
+                                            if ($hpp !== null && (PackLine::toNumber($value) ?? 0) < $hpp) {
+                                                $fail('Harga jual tidak boleh di bawah HPP (Rp '.number_format($hpp, 0, ',', '.').').');
+                                            }
+                                        },
+                                    ]),
+                                TextInput::make('subtotal')
+                                    ->label('Subtotal')
+                                    ->columnSpan(2)
                                     ->prefix('Rp')
                                     ->readOnly()
-                                    ->mask(RawJs::make('$money($input)'))
-                                    ->stripCharacters(','),
-                                TextInput::make('total')
-                                    ->label('Total')
-                                    ->numeric()
-                                    ->prefix('Rp')
-                                    ->readOnly()
-                                    ->mask(RawJs::make('$money($input)'))
-                                    ->stripCharacters(',')
-                                    ->dehydrated(),
+                                    ->dehydrated(false)
+                                    ->extraInputAttributes(['class' => 'text-right font-semibold']),
+                                Select::make('fefo_batches')
+                                    ->label('Batch (Kedaluwarsa Terdekat)')
+                                    ->columnSpan(3)
+                                    ->multiple()
+                                    ->disabled()
+                                    ->dehydrated(false)
+                                    ->options(fn (Get $get) => self::fefoAllocation($get)['options'])
+                                    ->helperText(fn (Get $get) => self::fefoAllocation($get)['hint']),
                             ])
-                            ->columns(4)
-                            ->collapsible()
+                            ->columns(12)
                             ->columnSpanFull()
-                            ->addActionLabel('Tambah Obat')
+                            ->addActionLabel('Tambah obat')
                             ->minItems(1)
                             ->live()
-                            ->afterStateUpdated(fn (Set $set, Get $get) => self::updateGrandTotal($set, $get)),
-                    ])->columnSpanFull(),
+                            ->afterStateUpdated(fn (Get $get, Set $set) => $set('grand_total_display', self::grandTotal($get('items') ?? []))),
+                    ]),
+
                 Section::make('Ringkasan')
+                    ->columns(2)
+                    ->columnSpanFull()
                     ->schema([
                         Textarea::make('note')
                             ->label('Catatan')
-                            ->rows(3),
-                        TextInput::make('grand_total')
-                            ->label('Grand Total')
-                            ->numeric()
+                            ->rows(2),
+                        TextInput::make('grand_total_display')
+                            ->label('Total')
                             ->prefix('Rp')
                             ->readOnly()
-                            ->dehydrated()
-                            ->default(0)
-                            ->mask(RawJs::make('$money($input)'))
-                            ->stripCharacters(','),
-                    ])->columns(2)
-                    ->columnSpanFull(),
+                            ->dehydrated(false)
+                            ->default('0')
+                            ->extraInputAttributes(['class' => 'text-right font-semibold']),
+                        Hidden::make('grand_total')->default(0),
+                    ]),
             ]);
     }
 
-    protected static function generateOrderCode(): string
+    public static function generateOrderCode(\DateTimeInterface|string|null $date = null): string
     {
-        $date = now()->format('Ymd');
-        $latest = Order::whereDate('order_date', now())->latest('id')->first();
-        if (! $latest) {
-            return 'ORD-'.$date.'0001';
+        return DocumentNumber::next(Order::CODE_PREFIX, 'orders', 'order_code', $date);
+    }
+
+    protected static function hppHint(Get $get): ?string
+    {
+        $medicineId = $get('medicine_id');
+        if (! $medicineId) {
+            return null;
         }
-        $number = (int) substr($latest->order_code, -4);
-        return 'ORD-'.$date.str_pad($number + 1, 4, '0', STR_PAD_LEFT);
+        $hpp = app(StockCardService::class)->currentHpp((int) $medicineId);
+
+        return $hpp === null ? 'Belum punya HPP.' : 'Min. Rp '.number_format($hpp, 0, ',', '.').' (HPP)';
     }
 
-    protected static function generatePaymentNumber(): string
+    public static function syncRow(Get $get, Set $set): void
     {
-        $date = now()->format('Ymd');
-        $latest = Order::whereDate('order_date', now())->latest('id')->first();
-        if (! $latest) {
-            return 'PAY-'.$date.'0001';
+        $qty = (int) $get('qty');
+        $price = PackLine::toNumber($get('price'));
+        $set('subtotal', ($qty > 0 && $price !== null) ? number_format($qty * $price, 0, ',', '.') : null);
+        $set('fefo_batches', self::fefoAllocation($get)['selected']);
+        $set('../../grand_total_display', self::grandTotal($get('../../items') ?? []));
+    }
+
+    public static function grandTotal(array $rows): string
+    {
+        $total = 0.0;
+        foreach ($rows as $row) {
+            $total += ((int) ($row['qty'] ?? 0)) * (PackLine::toNumber($row['price'] ?? null) ?? 0);
         }
-        $number = (int) substr($latest->no_payment, -4);
-        return 'PAY-'.$date.str_pad($number + 1, 4, '0', STR_PAD_LEFT);
+
+        return number_format($total, 0, ',', '.');
     }
 
-    public static function updateItemTotal(Set $set, Get $get, ?float $overridePrice = null): void
+    protected static function unitName(Get $get): string
     {
-        $qty = (float) ($get('qty') ?? 0);
-        $price = $overridePrice ?? (float) ($get('price') ?? 0);
-        $set('total', $qty * $price);
+        $medicineId = $get('medicine_id');
+
+        return $medicineId ? (string) (Medicine::query()->whereKey($medicineId)->with('unit')->first()?->unit?->name ?? '') : '';
     }
 
-    public static function updateGrandTotalFromItem(Set $set, Get $get, ?float $overridePrice = null): void
+    public static function fefoAllocation(Get $get): array
     {
-        $items = $get('../../items') ?? [];
-        $currentQty = (float) ($get('qty') ?? 0);
-        $currentPrice = $overridePrice ?? (float) ($get('price') ?? 0);
-        $currentMedicineId = $get('medicine_id');
+        $medicineId = $get('medicine_id');
+        $qty = (int) $get('qty');
+        if (! $medicineId || $qty <= 0) {
+            return ['options' => [], 'selected' => [], 'hint' => null];
+        }
 
-        $grandTotal = 0;
-        $foundCurrent = false;
+        $layers = app(StockCardService::class)->sellableLayers((int) $medicineId);
+        $available = (int) $layers->sum('remaining');
 
-        foreach ($items as $item) {
-            $qty = (float) ($item['qty'] ?? 0);
-            $price = (float) ($item['price'] ?? 0);
+        if ($available <= 0) {
+            return ['options' => [], 'selected' => [], 'hint' => 'Tidak ada stok yang belum kedaluwarsa.'];
+        }
 
-            if (! $foundCurrent && ($item['medicine_id'] ?? null) == $currentMedicineId && $overridePrice !== null) {
-                $price = $currentPrice;
-                $qty = $currentQty;
-                $foundCurrent = true;
+        $perBatch = [];
+        $left = $qty;
+        foreach ($layers as $layer) {
+            $batch = $layer->batch_number ?: 'tanpa batch';
+            $perBatch[$batch] ??= ['ambil' => 0, 'sisa' => 0, 'ed' => $layer->expired_date];
+            $perBatch[$batch]['sisa'] += (int) $layer->remaining;
+
+            if ($left > 0) {
+                $take = min($left, (int) $layer->remaining);
+                $perBatch[$batch]['ambil'] += $take;
+                $left -= $take;
             }
-
-            $grandTotal += $qty * $price;
         }
 
-        $set('../../grand_total', $grandTotal);
-    }
-
-    public static function updateGrandTotal(Set $set, Get $get): void
-    {
-        $items = $get('items') ?? [];
-        $grandTotal = 0;
-
-        foreach ($items as $item) {
-            $qty = (float) ($item['qty'] ?? 0);
-            $price = (float) ($item['price'] ?? 0);
-            $grandTotal += $qty * $price;
+        $options = [];
+        foreach ($perBatch as $batch => $data) {
+            if ($data['ambil'] <= 0) {
+                continue;
+            }
+            $options[$batch.':'.$data['ambil']] = sprintf(
+                '%s%s · %d dari %d',
+                $batch,
+                $data['ed'] ? ' · ED '.$data['ed']->translatedFormat(Tanggal::BULAN_TAHUN) : '',
+                $data['ambil'],
+                $data['sisa'],
+            );
         }
 
-        $set('grand_total', $grandTotal);
+        $hint = 'Tersedia '.$available.' dalam '.count($perBatch).' batch, ED terdekat dipakai lebih dulu.';
+        if ($left > 0) {
+            $hint = 'Kurang '.$left.' stok tersedia hanya '.$available.'.';
+        }
+
+        return ['options' => $options, 'selected' => array_keys($options), 'hint' => $hint];
     }
 }

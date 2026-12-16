@@ -28,9 +28,8 @@ class SalesSummaryWidget extends ChartWidget
         $end = Carbon::now()->endOfDay();
 
         $totals = Order::query()
-            ->where('status', '!=', 'cancelled')
-            ->whereBetween('order_date', [$start->toDateString(), $end->toDateString()])
-            ->select(DB::raw('DATE(order_date) as day'), DB::raw('SUM(grand_total) as total'),)
+            ->whereDate('order_date', '>=', $start->toDateString())->whereDate('order_date', '<=', $end->toDateString())
+            ->select(DB::raw('DATE(order_date) as day'), DB::raw('SUM(grand_total) as total'))
             ->groupBy('day')
             ->pluck('total', 'day');
 
@@ -40,7 +39,7 @@ class SalesSummaryWidget extends ChartWidget
         for ($i = 0; $i < 30; $i++) {
             $date = $start->copy()->addDays($i);
             $key = $date->toDateString();
-            $labels[] = $date->format('d M');
+            $labels[] = $date->translatedFormat('d M');
             $data[] = (float) ($totals[$key] ?? 0);
         }
 

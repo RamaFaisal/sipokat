@@ -2,17 +2,20 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Pages\Concerns\TabelBerhalaman;
 use App\Models\Medicine;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\ReceiveOrder;
 use App\Models\ReceiveOrderItem;
+use App\Support\Tanggal;
+use Barryvdh\DomPDF\Facade\Pdf;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;
@@ -23,24 +26,22 @@ use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
-use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class LaporanRekap extends Page implements HasSchemas
 {
-    use InteractsWithSchemas;
     use HasPageShield;
+    use InteractsWithSchemas;
+    use TabelBerhalaman;
 
     protected string $view = 'filament.pages.laporan-rekap';
 
     protected static ?string $title = 'Laporan Rekap Penjualan & Pembelian';
 
-    protected static ?string $navigationLabel = 'Rekap Penjualan & Pembelian';
+    protected static ?string $navigationLabel = 'Laporan';
 
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentChartBar;
-
-    protected static string|\UnitEnum|null $navigationGroup = 'Laporan';
 
     protected static ?int $navigationSort = 1;
 
@@ -67,19 +68,24 @@ class LaporanRekap extends Page implements HasSchemas
         return $schema
             ->components([
                 Section::make('Filter Periode')
+                    ->description('Tabel langsung menyesuaikan begitu filter diubah.')
                     ->columns(3)
                     ->schema([
                         DatePicker::make('period_start')
                             ->label('Mulai')
                             ->required()
                             ->native(false)
-                            ->maxDate(now()),
+                            ->maxDate(now())
+                            ->live()
+                            ->afterStateUpdated(fn () => $this->generate()),
                         DatePicker::make('period_end')
                             ->label('Sampai')
                             ->required()
                             ->native(false)
                             ->maxDate(now())
-                            ->afterOrEqual('period_start'),
+                            ->afterOrEqual('period_start')
+                            ->live()
+                            ->afterStateUpdated(fn () => $this->generate()),
                         Select::make('tipe')
                             ->label('Tipe Laporan')
                             ->options([
@@ -88,7 +94,9 @@ class LaporanRekap extends Page implements HasSchemas
                                 'pembelian' => 'Pembelian Saja',
                             ])
                             ->required()
-                            ->native(false),
+                            ->native(false)
+                            ->live()
+                            ->afterStateUpdated(fn () => $this->generate()),
                     ]),
             ])
             ->statePath('data');
@@ -98,8 +106,8 @@ class LaporanRekap extends Page implements HasSchemas
     {
         return [
             Action::make('generate')
-                ->label('Tampilkan Laporan')
-                ->icon(Heroicon::OutlinedPlay)
+                ->label('Muat Ulang')
+                ->icon(Heroicon::OutlinedArrowPath)
                 ->color('primary')
                 ->action('generate'),
             Action::make('export')
@@ -108,11 +116,19 @@ class LaporanRekap extends Page implements HasSchemas
                 ->color('success')
                 ->action('exportExcel')
                 ->visible(fn () => $this->rows->isNotEmpty()),
+            Action::make('exportPdf')
+                ->label('Export PDF')
+                ->icon(Heroicon::OutlinedDocumentText)
+                ->color('danger')
+                ->action('exportPdf')
+                ->visible(fn () => $this->rows->isNotEmpty()),
         ];
     }
 
     public function generate(): void
     {
+        $this->resetPage();
+
         $data = $this->form->getState();
         $start = Carbon::parse($data['period_start'])->startOfDay();
         $end = Carbon::parse($data['period_end'])->endOfDay();
@@ -124,12 +140,11 @@ class LaporanRekap extends Page implements HasSchemas
         if (in_array($tipe, ['keduanya', 'penjualan'])) {
             $sales = OrderItem::query()
                 ->whereHas('order', fn ($q) => $q
-                    ->whereBetween('order_date', [$start->toDateString(), $end->toDateString()])
-                    ->where('status', '!=', 'cancelled'))
+                    ->whereDate('order_date', '>=', $start->toDateString())->whereDate('order_date', '<=', $end->toDateString()))
                 ->select(
                     'medicine_id',
                     DB::raw('SUM(qty) as total_qty'),
-                    DB::raw('SUM(total) as total_value'),
+                    DB::raw('SUM(qty * price) as total_value'),
                     DB::raw('COUNT(DISTINCT order_id) as transaksi'),
                 )
                 ->groupBy('medicine_id')
@@ -140,11 +155,11 @@ class LaporanRekap extends Page implements HasSchemas
         if (in_array($tipe, ['keduanya', 'pembelian'])) {
             $purchases = ReceiveOrderItem::query()
                 ->whereHas('receiveOrder', fn ($q) => $q
-                    ->whereBetween('receive_date', [$start->toDateString(), $end->toDateString()]))
+                    ->whereDate('receive_date', '>=', $start->toDateString())->whereDate('receive_date', '<=', $end->toDateString()))
                 ->select(
                     'medicine_id',
                     DB::raw('SUM(qty) as total_qty'),
-                    DB::raw('SUM(qty * price) as total_value'),
+                    DB::raw('SUM(pack_qty * COALESCE(pack_price, ROUND(price * pack_size))) as total_value'),
                     DB::raw('COUNT(DISTINCT receive_order_id) as transaksi'),
                 )
                 ->groupBy('medicine_id')
@@ -160,7 +175,9 @@ class LaporanRekap extends Page implements HasSchemas
 
         $this->rows = $medicineIds->map(function ($medicineId) use ($medicines, $sales, $purchases) {
             $m = $medicines[$medicineId] ?? null;
-            if (! $m) return null;
+            if (! $m) {
+                return null;
+            }
 
             $sale = $sales[$medicineId] ?? null;
             $purchase = $purchases[$medicineId] ?? null;
@@ -182,20 +199,102 @@ class LaporanRekap extends Page implements HasSchemas
                 'jual_transaksi' => (int) ($sale->transaksi ?? 0),
                 'margin_kotor' => $saleVal - ($buyVal > 0 && $buyQty > 0 ? ($buyVal / max($buyQty, 1)) * $saleQty : 0),
             ];
-        })->filter()->sortByDesc('jual_nilai')->values();
+        })
+            ->filter()
+            ->sortByDesc($tipe === 'pembelian' ? 'beli_nilai' : 'jual_nilai')
+            ->values();
 
         $this->summary = collect([
             'total_jual' => $this->rows->sum('jual_nilai'),
             'total_beli' => $this->rows->sum('beli_nilai'),
             'total_jual_qty' => $this->rows->sum('jual_qty'),
             'total_beli_qty' => $this->rows->sum('beli_qty'),
-            'jumlah_transaksi_jual' => Order::whereBetween('order_date', [$start->toDateString(), $end->toDateString()])
-                ->where('status', '!=', 'cancelled')->count(),
-            'jumlah_transaksi_beli' => ReceiveOrder::whereBetween('receive_date', [$start->toDateString(), $end->toDateString()])->count(),
+            'jumlah_transaksi_jual' => Order::whereDate('order_date', '>=', $start->toDateString())->whereDate('order_date', '<=', $end->toDateString())->count(),
+            'jumlah_transaksi_beli' => ReceiveOrder::whereDate('receive_date', '>=', $start->toDateString())->whereDate('receive_date', '<=', $end->toDateString())->count(),
             'margin_kotor' => $this->rows->sum('margin_kotor'),
-            'periode' => $start->format('d M Y') . ' s/d ' . $end->format('d M Y'),
+            'periode' => $start->translatedFormat(Tanggal::TAMPIL).' s/d '.$end->translatedFormat(Tanggal::TAMPIL),
             'tipe' => $tipe,
         ]);
+    }
+
+    public function tipeLaporan(): string
+    {
+        return (string) ($this->summary['tipe'] ?? 'keduanya');
+    }
+
+    public function tampilBeli(): bool
+    {
+        return $this->tipeLaporan() !== 'penjualan';
+    }
+
+    public function tampilJual(): bool
+    {
+        return $this->tipeLaporan() !== 'pembelian';
+    }
+
+    public function tampilMargin(): bool
+    {
+        return $this->tipeLaporan() === 'keduanya';
+    }
+
+    public function exportPdf()
+    {
+        if ($this->rows->isEmpty()) {
+            return;
+        }
+
+        $tipeLabel = match ($this->tipeLaporan()) {
+            'penjualan' => 'Penjualan Saja',
+            'pembelian' => 'Pembelian Saja',
+            default => 'Penjualan + Pembelian',
+        };
+
+        $pdf = Pdf::loadView('pdf.laporan-rekap', [
+            'rows' => $this->rows,
+            'summary' => $this->summary,
+            'tipeLabel' => $tipeLabel,
+            'tampilBeli' => $this->tampilBeli(),
+            'tampilJual' => $this->tampilJual(),
+            'tampilMargin' => $this->tampilMargin(),
+            'printedAt' => now()->translatedFormat(Tanggal::TAMPIL_JAM),
+        ])->setPaper('a4', 'landscape');
+
+        return response()->streamDownload(
+            fn () => print ($pdf->output()),
+            'rekap_penjualan_pembelian_'.now()->format('Ymd_His').'.pdf',
+        );
+    }
+
+    public function kolomPencarian(): array
+    {
+        return ['code', 'name', 'category'];
+    }
+
+    private function kolomEkspor(): array
+    {
+        $kolom = [
+            ['judul' => 'Kode', 'nilai' => fn (array $r) => $r['code'], 'total' => null],
+            ['judul' => 'Nama Obat', 'nilai' => fn (array $r) => $r['name'], 'total' => null],
+            ['judul' => 'Kategori', 'nilai' => fn (array $r) => $r['category'], 'total' => null],
+        ];
+
+        if ($this->tampilBeli()) {
+            $kolom[] = ['judul' => 'Qty Beli', 'nilai' => fn (array $r) => $r['beli_qty'], 'total' => $this->summary['total_beli_qty']];
+            $kolom[] = ['judul' => 'Nilai Beli (Rp)', 'nilai' => fn (array $r) => $r['beli_nilai'], 'total' => $this->summary['total_beli'], 'uang' => true];
+            $kolom[] = ['judul' => 'Trans. Beli', 'nilai' => fn (array $r) => $r['beli_transaksi'], 'total' => $this->summary['jumlah_transaksi_beli']];
+        }
+
+        if ($this->tampilJual()) {
+            $kolom[] = ['judul' => 'Qty Jual', 'nilai' => fn (array $r) => $r['jual_qty'], 'total' => $this->summary['total_jual_qty']];
+            $kolom[] = ['judul' => 'Nilai Jual (Rp)', 'nilai' => fn (array $r) => $r['jual_nilai'], 'total' => $this->summary['total_jual'], 'uang' => true];
+            $kolom[] = ['judul' => 'Trans. Jual', 'nilai' => fn (array $r) => $r['jual_transaksi'], 'total' => $this->summary['jumlah_transaksi_jual']];
+        }
+
+        if ($this->tampilMargin()) {
+            $kolom[] = ['judul' => 'Margin Kotor (Rp)', 'nilai' => fn (array $r) => $r['margin_kotor'], 'total' => $this->summary['margin_kotor'], 'uang' => true];
+        }
+
+        return $kolom;
     }
 
     public function exportExcel()
@@ -204,77 +303,68 @@ class LaporanRekap extends Page implements HasSchemas
             return;
         }
 
-        $spreadsheet = new Spreadsheet();
+        $kolom = $this->kolomEkspor();
+        $kolomTerakhir = chr(ord('A') + count($kolom) - 1);
+
+        $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Rekap Penjualan & Pembelian');
 
-        // Header info
         $sheet->setCellValue('A1', 'LAPORAN REKAP PENJUALAN & PEMBELIAN');
-        $sheet->mergeCells('A1:J1');
+        $sheet->mergeCells("A1:{$kolomTerakhir}1");
         $sheet->getStyle('A1')->applyFromArray([
             'font' => ['bold' => true, 'size' => 14],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
         ]);
-        $sheet->setCellValue('A2', 'Periode: ' . $this->summary['periode']);
-        $sheet->mergeCells('A2:J2');
+        $sheet->setCellValue('A2', 'Periode: '.$this->summary['periode']);
+        $sheet->mergeCells("A2:{$kolomTerakhir}2");
         $sheet->getStyle('A2')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
-        // Column headers
-        $headers = ['Kode', 'Nama Obat', 'Kategori', 'Qty Beli', 'Nilai Beli (Rp)', 'Trans. Beli', 'Qty Jual', 'Nilai Jual (Rp)', 'Trans. Jual', 'Margin Kotor (Rp)'];
-        $sheet->fromArray($headers, null, 'A4');
-        $sheet->getStyle('A4:J4')->applyFromArray([
+        $sheet->fromArray(array_column($kolom, 'judul'), null, 'A4');
+        $sheet->getStyle("A4:{$kolomTerakhir}4")->applyFromArray([
             'font' => ['bold' => true, 'color' => ['argb' => 'FFFFFFFF']],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => 'FF1F4E78']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
             'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
         ]);
 
-        // Data rows
         $row = 5;
         foreach ($this->rows as $r) {
-            $sheet->setCellValue("A{$row}", $r['code']);
-            $sheet->setCellValue("B{$row}", $r['name']);
-            $sheet->setCellValue("C{$row}", $r['category']);
-            $sheet->setCellValue("D{$row}", $r['beli_qty']);
-            $sheet->setCellValue("E{$row}", $r['beli_nilai']);
-            $sheet->setCellValue("F{$row}", $r['beli_transaksi']);
-            $sheet->setCellValue("G{$row}", $r['jual_qty']);
-            $sheet->setCellValue("H{$row}", $r['jual_nilai']);
-            $sheet->setCellValue("I{$row}", $r['jual_transaksi']);
-            $sheet->setCellValue("J{$row}", $r['margin_kotor']);
+            foreach ($kolom as $i => $definisi) {
+                $sheet->setCellValue(chr(ord('A') + $i).$row, ($definisi['nilai'])($r));
+            }
             $row++;
         }
 
-        // Total row
         $sheet->setCellValue("A{$row}", 'TOTAL');
         $sheet->mergeCells("A{$row}:C{$row}");
-        $sheet->setCellValue("D{$row}", $this->summary['total_beli_qty']);
-        $sheet->setCellValue("E{$row}", $this->summary['total_beli']);
-        $sheet->setCellValue("F{$row}", $this->summary['jumlah_transaksi_beli']);
-        $sheet->setCellValue("G{$row}", $this->summary['total_jual_qty']);
-        $sheet->setCellValue("H{$row}", $this->summary['total_jual']);
-        $sheet->setCellValue("I{$row}", $this->summary['jumlah_transaksi_jual']);
-        $sheet->setCellValue("J{$row}", $this->summary['margin_kotor']);
-        $sheet->getStyle("A{$row}:J{$row}")->applyFromArray([
+        foreach ($kolom as $i => $definisi) {
+            if ($definisi['total'] !== null) {
+                $sheet->setCellValue(chr(ord('A') + $i).$row, $definisi['total']);
+            }
+        }
+        $sheet->getStyle("A{$row}:{$kolomTerakhir}{$row}")->applyFromArray([
             'font' => ['bold' => true],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => 'FFFFE699']],
             'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
         ]);
 
-        // Borders all
-        $sheet->getStyle("A4:J{$row}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
-        $sheet->getStyle("E5:E{$row}")->getNumberFormat()->setFormatCode('#,##0');
-        $sheet->getStyle("H5:H{$row}")->getNumberFormat()->setFormatCode('#,##0');
-        $sheet->getStyle("J5:J{$row}")->getNumberFormat()->setFormatCode('#,##0');
+        $sheet->getStyle("A4:{$kolomTerakhir}{$row}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
 
-        foreach (range('A', 'J') as $col) {
-            $sheet->getColumnDimension($col)->setAutoSize(true);
+        foreach ($kolom as $i => $definisi) {
+            $huruf = chr(ord('A') + $i);
+
+            if ($definisi['uang'] ?? false) {
+                $sheet->getStyle("{$huruf}5:{$huruf}{$row}")->getNumberFormat()->setFormatCode('#,##0');
+            }
+
+            $sheet->getColumnDimension($huruf)->setAutoSize(true);
         }
 
         $writer = new Xlsx($spreadsheet);
 
         return response()->streamDownload(function () use ($writer) {
             $writer->save('php://output');
-        }, 'rekap_penjualan_pembelian_' . now()->format('Ymd_His') . '.xlsx');
+        }, 'rekap_penjualan_pembelian_'.now()->format('Ymd_His').'.xlsx');
     }
 }

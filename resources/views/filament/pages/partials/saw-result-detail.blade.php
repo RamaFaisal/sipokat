@@ -1,14 +1,12 @@
 @php
-    /** @var \App\Models\SawCalculationResult $result */
-    $criteria = collect($result->calculation->criteria_snapshot ?? [])->keyBy('code');
     $weights = $criteria->mapWithKeys(fn ($c) => [$c['code'] => (float) $c['weight']]);
     $codes = ['C1', 'C2', 'C3', 'C4'];
 
     $criteriaInfo = [
-        'C1' => ['label' => 'Stok',              'raw_unit' => 'unit',  'raw_label' => 'Jumlah stok saat ini'],
-        'C2' => ['label' => 'Permintaan',        'raw_unit' => '/bulan','raw_label' => 'Permintaan rata-rata per bulan'],
-        'C3' => ['label' => 'Sisa Kedaluwarsa',  'raw_unit' => 'hari',  'raw_label' => 'Sisa hari hingga ED terdekat (FEFO)'],
-        'C4' => ['label' => 'Harga Beli',        'raw_unit' => 'Rp',    'raw_label' => 'Harga beli per unit'],
+        'C1' => ['label' => 'Rasio Stok',        'raw_unit' => '×',      'raw_label' => 'Stok tersedia ÷ batas minimum'],
+        'C2' => ['label' => 'Permintaan',        'raw_unit' => '/bulan', 'raw_label' => 'Permintaan per bulan (proyeksi 30 hari)'],
+        'C3' => ['label' => 'Sisa Kedaluwarsa',  'raw_unit' => 'hari',   'raw_label' => 'Sisa hari ke ED batch terjauh yang bersisa'],
+        'C4' => ['label' => 'Harga Pokok',       'raw_unit' => 'Rp',     'raw_label' => 'HPP rata-rata bergerak per satuan jual'],
     ];
 
     $vBreakdown = [];
@@ -27,19 +25,19 @@
 @endphp
 
 <div class="space-y-6 p-1">
-    {{-- Identitas --}}
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div class="p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
-            <div class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Peringkat</div>
-            <div class="text-2xl font-bold text-amber-600 mt-1">#{{ $result->rank }}</div>
+            <div class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Tingkat</div>
+            <div class="text-2xl font-bold text-amber-600 mt-1">{{ $result->rank }}</div>
+            <div class="text-xs text-gray-500">nilai sama = tingkat sama</div>
         </div>
         <div class="p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
             <div class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Kode</div>
-            <div class="text-sm font-mono mt-1">{{ $result->medicine?->code ?? '-' }}</div>
+            <div class="text-sm font-mono mt-1">{{ $result->code ?? '-' }}</div>
         </div>
         <div class="p-3 rounded-lg bg-gray-50 dark:bg-gray-800 col-span-2">
             <div class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Nama Obat</div>
-            <div class="font-medium mt-1">{{ $result->medicine?->name ?? '-' }}</div>
+            <div class="font-medium mt-1">{{ $result->name ?? '-' }}</div>
         </div>
         <div class="p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 col-span-2 sm:col-span-4">
             <div class="text-xs text-amber-700 dark:text-amber-300 uppercase tracking-wide">Nilai Prioritas (V<sub>i</sub>)</div>
@@ -47,7 +45,6 @@
         </div>
     </div>
 
-    {{-- Tabel Matriks --}}
     <div>
         <h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-2">Matriks Per Kriteria</h3>
         <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
@@ -60,7 +57,8 @@
                         <th class="px-3 py-2 text-right font-medium">Bobot (W)</th>
                         <th class="px-3 py-2 text-right font-medium">Nilai Mentah (X)</th>
                         <th class="px-3 py-2 text-center font-medium">Skor (1-5)</th>
-                        <th class="px-3 py-2 text-right font-medium">Normalisasi (R = X/max)</th>
+                        <th class="px-3 py-2 text-center font-medium">Min / Max kolom</th>
+                        <th class="px-3 py-2 text-right font-medium">Normalisasi (R)</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
@@ -92,6 +90,11 @@
                             <td class="px-3 py-2 text-right tabular-nums">
                                 @if ($raw === null)
                                     <span class="text-gray-400 italic">tidak ada data</span>
+                                @elseif ($code === 'C1' && $result->c1_stock !== null)
+                                    <div>{{ $result->c1_stock }} ÷ {{ $result->c1_min_stock }} = <strong>{{ number_format($raw, 2, ',', '.') }}</strong></div>
+                                    <div class="text-xs text-gray-500">stok tersedia ÷ batas minimum</div>
+                                @elseif ($code === 'C1')
+                                    {{ number_format($raw, 2, ',', '.') }} {{ $info['raw_unit'] }}
                                 @elseif ($code === 'C4')
                                     Rp {{ number_format($raw, 0, ',', '.') }}
                                 @else
@@ -109,7 +112,20 @@
                                     {{ $score }}
                                 </span>
                             </td>
-                            <td class="px-3 py-2 text-right tabular-nums font-medium">{{ number_format($norm, 4) }}</td>
+                            @php $st = $columnStats[$code]; @endphp
+                            <td class="px-3 py-2 text-center tabular-nums text-xs text-gray-600 dark:text-gray-300">{{ $st['min'] }} / {{ $st['max'] }}</td>
+                            <td class="px-3 py-2 text-right tabular-nums font-medium">
+                                <div>{{ number_format($norm, 4) }}</div>
+                                <div class="text-xs text-gray-500">
+                                    @if ($score <= 0)
+                                        skor 0 → R = 0
+                                    @elseif ($type === 'cost')
+                                        min/X = {{ $st['min'] }}/{{ $score }}
+                                    @else
+                                        X/max = {{ $score }}/{{ $st['max'] }}
+                                    @endif
+                                </div>
+                            </td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -117,7 +133,6 @@
         </div>
     </div>
 
-    {{-- Rumus V_i --}}
     <div>
         <h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-2">Perhitungan V<sub>i</sub> Step-by-Step</h3>
         <div class="p-4 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 space-y-3">
@@ -137,17 +152,16 @@
                 @endforeach
                 <div class="border-t border-blue-300 dark:border-blue-700 pt-2 mt-2 flex items-baseline gap-2">
                     <span class="text-blue-600 dark:text-blue-400">V = </span>
-                    <span class="text-lg font-bold">{{ number_format($vTotal, 6) }}</span>
-                    <span class="text-xs text-blue-500 ml-2">(dibulatkan ke 4 desimal: <strong>{{ number_format($vTotal, 4) }}</strong>)</span>
+                    <span class="text-lg font-bold">{{ number_format((float) $result->preference_value, 6) }}</span>
+                    <span class="text-xs text-blue-500 ml-2">(dari Σ kontribusi di atas: {{ number_format($vTotal, 6) }}; sistem menghitung dengan presisi penuh, selisih hanya pembulatan tampilan ≤ 0,000001)</span>
                 </div>
             </div>
         </div>
     </div>
 
     <div class="text-xs text-gray-500 dark:text-gray-400 italic px-1">
-        ℹ️ Snapshot perhitungan #{{ $result->saw_calculation_id }} &middot;
-        Periode: {{ \Illuminate\Support\Carbon::parse($result->calculation->period_start)->format('d M Y') }}
-        s/d {{ \Illuminate\Support\Carbon::parse($result->calculation->period_end)->format('d M Y') }}
-        &middot; Trigger: {{ $result->calculation->trigger_type }}
+        ℹ️ Dihitung langsung atas kondisi saat ini &middot;
+        Periode permintaan: {{ \Illuminate\Support\Carbon::parse($periodStart)->translatedFormat(\App\Support\Tanggal::TAMPIL) }}
+        s/d {{ \Illuminate\Support\Carbon::parse($periodEnd)->translatedFormat(\App\Support\Tanggal::TAMPIL) }}
     </div>
 </div>

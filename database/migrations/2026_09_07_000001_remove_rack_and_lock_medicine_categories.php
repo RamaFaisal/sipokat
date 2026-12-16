@@ -5,33 +5,13 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-/**
- * Master data dirampingkan:
- *
- *  1. Rak Obat dihapus tuntas (kolom medicines.rack_id + tabel medicine_racks).
- *  2. Kategori Obat tidak lagi dikelola lewat CRUD. Isinya dikunci jadi dua
- *     baris saja: "Obat Bebas" (OBB) dan "Obat Keras" (OBK).
- *
- * PENTING - medicines.category_id dan medicines.rack_id keduanya memakai
- * ON DELETE CASCADE. Menghapus kategori lama tanpa me-remap obatnya lebih dulu
- * akan ikut menghapus obatnya. Urutan di up() sengaja: remap dulu, baru hapus.
- *
- * down() mengembalikan struktur, BUKAN data. Isi tabel medicine_racks dan
- * kategori lama tidak bisa dipulihkan tanpa backup database.
- */
 return new class extends Migration
 {
-    /** Kategori final beserta aliasnya (alias dipakai segmen kode obat). */
     private const FINAL_CATEGORIES = [
         'Obat Bebas' => 'OBB',
         'Obat Keras' => 'OBK',
     ];
 
-    /**
-     * Pemetaan kategori lama (lowercase) -> kategori final.
-     * Antibiotik masuk golongan obat keras karena penyerahannya harus dengan
-     * resep dokter. Kategori lama di luar daftar ini jatuh ke DEFAULT_CATEGORY.
-     */
     private const CATEGORY_REMAP = [
         'antibiotik' => 'Obat Keras',
         'analisik'   => 'Obat Bebas',
@@ -47,9 +27,6 @@ return new class extends Migration
         DB::transaction(function () {
             $finalIds = $this->ensureFinalCategories();
 
-            // Remap setiap obat dari kategori lama ke kategori final.
-            // Sengaja pakai query builder supaya baris soft-deleted ikut ter-remap;
-            // kalau tertinggal, baris itu akan terhapus permanen oleh cascade.
             $obsolete = DB::table('medicine_categories')
                 ->whereNotIn('id', array_values($finalIds))
                 ->get(['id', 'name']);
@@ -65,7 +42,6 @@ return new class extends Migration
                     ]);
             }
 
-            // Aman dihapus: tidak ada lagi obat yang menunjuk ke sini.
             DB::table('medicine_categories')
                 ->whereNotIn('id', array_values($finalIds))
                 ->delete();
@@ -89,8 +65,6 @@ return new class extends Migration
             $table->softDeletes();
         });
 
-        // Nullable (aslinya NOT NULL) supaya rollback tidak gagal pada baris
-        // medicines yang sudah ada - tidak ada rak yang bisa ditunjuk lagi.
         Schema::table('medicines', function (Blueprint $table) {
             $table->foreignId('rack_id')
                 ->nullable()
@@ -100,12 +74,6 @@ return new class extends Migration
         });
     }
 
-    /**
-     * Pastikan dua kategori final ada dan aliasnya benar. Idempotent, dan
-     * memakai query builder supaya tidak bergantung pada $fillable model.
-     *
-     * @return array<string, int> nama kategori => id
-     */
     private function ensureFinalCategories(): array
     {
         $ids = [];

@@ -197,3 +197,20 @@ body {
     box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3) !important;
     transform: translateY(-1px) !important;
 }
+/* 9. Widget dashboard bertinggi tetap
+   Yang dikunci adalah tinggi KARTUNYA, bukan tinggi isinya. Mengunci isi saja tidak cukup: kepala
+   kartu (judul dan keterangan) berbeda tinggi begitu satu kalimat membungkus ke dua baris,
+   sehingga ketiganya tetap tidak sejajar. Dengan kartu sebagai kolom fleks, area isi mengambil
+   sisa ruang berapa pun tinggi kepalanya, dan ketiganya dijamin sama tinggi.
+   Yang menggulir adalah .fi-ta-content-ctn; .fi-ta-content adalah elemen tabelnya sendiri dan
+   pembatasan tinggi di sana tidak menghasilkan scrollbar. */
+.sipokat-widget-gulir .fi-ta-ctn {
+    display: flex;
+    flex-direction: column;
+    height: 29rem;
+}
+
+.sipokat-widget-gulir .fi-ta-content-ctn {
+    flex: 1;
+    overflow-y: auto;
+}

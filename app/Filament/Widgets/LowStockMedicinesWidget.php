@@ -2,7 +2,10 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Pages\MedicineStockDetail;
+use App\Filament\Resources\MedicineStocks\MedicineStockResource;
 use App\Models\Medicine;
+use App\Support\TautanWidget;
 use BezhanSalleh\FilamentShield\Traits\HasWidgetShield;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -15,49 +18,42 @@ class LowStockMedicinesWidget extends BaseWidget
 
     protected static ?int $sort = 1;
 
-    protected int|string|array $columnSpan = 'full';
+    protected int|string|array $columnSpan = 1;
+
+    private const BARIS = 6;
 
     public function table(Table $table): Table
     {
         return $table
-            ->heading('Obat Stok Menipis / Habis')
-            ->description('Obat dengan status stok habis atau hampir habis (di bawah min stock).')
-            ->query(function (): Builder {
-                $query = Medicine::query()
-                    ->whereIn('stock_status', ['empty', 'almost_empty'])
-                    ->where('status', 'active')
-                    ->orderByRaw("FIELD(stock_status, 'empty', 'almost_empty')")
-                    ->orderBy('name');
-
-                $query->limit(5);
-
-                return $query;
-            })
+            ->heading(TautanWidget::judul('Stok Obat', MedicineStockResource::canViewAny() ? MedicineStockResource::getUrl() : null))
+            ->description(self::BARIS.' obat dengan stok tersedia paling sedikit.')
+            ->query(fn (): Builder => Medicine::query()
+                ->withAvailableStock()
+                ->where('status', 'active')
+                ->orderBy('stok_tersedia')
+                ->orderBy('name')
+                ->limit(self::BARIS))
             ->columns([
-                TextColumn::make('code')
-                    ->label('Kode'),
                 TextColumn::make('name')
                     ->label('Nama Obat')
                     ->wrap(),
-                TextColumn::make('dosage')
-                    ->label('Dosis'),
-                TextColumn::make('min_stock')
-                    ->label('Min Stok')
-                    ->numeric()
-                    ->alignEnd(),
-                TextColumn::make('stock_status')
-                    ->label('Status')
+                TextColumn::make('stok_tersedia')
+                    ->label('Sisa')
                     ->badge()
-                    ->colors([
-                        'danger' => 'empty',
-                        'warning' => 'almost_empty',
-                    ])
-                    ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'empty' => 'Habis',
-                        'almost_empty' => 'Menipis',
-                        default => $state,
-                    }),
+                    ->color(fn ($state, Medicine $record): string => match (true) {
+                        (int) $state <= 0 => 'danger',
+                        (int) $state < (int) $record->min_stock => 'warning',
+                        default => 'gray',
+                    })
+                    ->formatStateUsing(fn ($state, Medicine $record): string => max(0, (int) $state)
+                        .' '.($record->unit?->name ?? ''))
+                    ->alignEnd(),
             ])
-            ->paginated(false);
+            ->defaultSort('stok_tersedia')
+            ->recordUrl(fn (Medicine $record): ?string => MedicineStockDetail::canAccess()
+                ? MedicineStockDetail::getUrl(['record' => $record->getKey()])
+                : null)
+            ->paginated(false)
+            ->extraAttributes(['class' => 'sipokat-widget-gulir']);
     }
 }

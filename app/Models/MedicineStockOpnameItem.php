@@ -13,10 +13,18 @@ class MedicineStockOpnameItem extends Model
     protected $fillable = [
         'medicine_stock_opname_id',
         'medicine_id',
+        'layer_stock_id',
+        'batch_number',
+        'expired_date',
         'qty',
         'type_account',
         'hpp',
         'note',
+    ];
+
+    protected $casts = [
+        'expired_date' => 'date',
+        'hpp' => 'decimal:2',
     ];
 
     public function medicineStockOpname(): BelongsTo
@@ -27,5 +35,10 @@ class MedicineStockOpnameItem extends Model
     public function medicine(): BelongsTo
     {
         return $this->belongsTo(Medicine::class);
+    }
+
+    public function layer(): BelongsTo
+    {
+        return $this->belongsTo(MedicineStock::class, 'layer_stock_id');
     }
 }

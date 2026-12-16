@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\StockMovementService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -11,12 +12,12 @@ class Order extends Model
 {
     use SoftDeletes;
 
+    public const CODE_PREFIX = 'ORD';
+
     protected $fillable = [
         'order_code',
-        'no_payment',
         'order_date',
         'grand_total',
-        'status',
         'note',
         'created_by',
     ];
@@ -25,6 +26,14 @@ class Order extends Model
         'order_date' => 'date',
         'grand_total' => 'decimal:2',
     ];
+
+    protected static function booted(): void
+    {
+        static::deleting(function (Order $doc) {
+            $movement = app(StockMovementService::class);
+            $movement->refreshStockStatus($movement->reverseSale($doc));
+        });
+    }
 
     public function items(): HasMany
     {

@@ -42,7 +42,6 @@ class MedicineResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
         ];
     }
 

@@ -2,7 +2,12 @@
 
 namespace App\Filament\Widgets;
 
-use App\Models\ReceiveOrderItem;
+use App\Filament\Pages\LaporanKedaluwarsa;
+use App\Filament\Pages\MedicineStockDetail;
+use App\Models\MedicineStock;
+use App\Support\AmbangEd;
+use App\Support\BatchBersisa;
+use App\Support\TautanWidget;
 use BezhanSalleh\FilamentShield\Traits\HasWidgetShield;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -13,78 +18,34 @@ class ExpiringMedicinesWidget extends BaseWidget
 {
     use HasWidgetShield;
 
-    protected static ?int $sort = 3;
+    protected static ?int $sort = 2;
 
-    protected int|string|array $columnSpan = 'full';
+    protected int|string|array $columnSpan = 1;
+
+    private const BARIS = 6;
 
     public function table(Table $table): Table
     {
-        $today = now()->startOfDay();
-        $threshold = $today->copy()->addDays(90);
-
         return $table
-            ->heading('Obat Mendekati Kedaluwarsa')
-            ->description('Batch dengan sisa masa kedaluwarsa ≤ 90 hari (data dari Receive Order).')
-            ->query(function () use ($today, $threshold): Builder {
-                $query = ReceiveOrderItem::query()
-                    ->whereNotNull('expired_date')
-                    ->whereBetween('expired_date', [$today->toDateString(), $threshold->toDateString()])
-                    ->whereHas('receiveOrder')
-                    ->whereHas('medicine', fn (Builder $q) => $q->where('status', 'active'))
-                    ->with([
-                        'medicine:id,code,name,dosage,stock_status',
-                        'receiveOrder.supplier:id,name',
-                    ])
-                    ->orderBy('expired_date');
-
-                $query->limit(5);
-
-                return $query;
-            })
+            ->heading(TautanWidget::judul('Obat Mendekati Kedaluwarsa', LaporanKedaluwarsa::canAccess() ? LaporanKedaluwarsa::getUrl() : null))
+            ->description(self::BARIS.' obat dengan kedaluwarsa terdekat.')
+            ->recordClasses(fn (MedicineStock $record): ?string => AmbangEd::kelasBaris(BatchBersisa::sisaHari($record)))
+            ->query(fn (): Builder => BatchBersisa::perObat()->with('medicine:id,code,name')->orderBy('expired_date')->limit(self::BARIS))
             ->columns([
-                TextColumn::make('medicine.code')
-                    ->label('Kode'),
                 TextColumn::make('medicine.name')
                     ->label('Nama Obat')
                     ->wrap(),
-                TextColumn::make('batch_number')
-                    ->label('Batch')
-                    ->placeholder('—'),
-                TextColumn::make('qty')
-                    ->label('Qty Batch')
-                    ->numeric()
-                    ->alignEnd(),
-                TextColumn::make('expired_date')
-                    ->label('Tgl ED')
-                    ->date('d M Y')
-                    ->sortable(),
                 TextColumn::make('days_remaining')
                     ->label('Sisa Hari')
-                    ->state(fn (ReceiveOrderItem $record): int => (int) now()->startOfDay()->diffInDays($record->expired_date->startOfDay(), false))
+                    ->state(fn (MedicineStock $record): int => BatchBersisa::sisaHari($record))
                     ->badge()
-                    ->color(fn (int $state): string => match (true) {
-                        $state <= 30 => 'danger',
-                        $state <= 60 => 'warning',
-                        default => 'gray',
-                    })
+                    ->color(fn (int $state): string => AmbangEd::warna($state))
                     ->alignEnd(),
-                TextColumn::make('receiveOrder.supplier.name')
-                    ->label('Supplier'),
-                TextColumn::make('medicine.stock_status')
-                    ->label('Status Stok')
-                    ->badge()
-                    ->colors([
-                        'danger' => 'empty',
-                        'warning' => 'almost_empty',
-                        'success' => 'available',
-                    ])
-                    ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'empty' => 'Habis',
-                        'almost_empty' => 'Menipis',
-                        'available' => 'Tersedia',
-                        default => $state,
-                    }),
             ])
-            ->paginated(false);
+            ->recordUrl(fn (MedicineStock $record): ?string => MedicineStockDetail::canAccess()
+                ? MedicineStockDetail::getUrl(['record' => $record->medicine_id])
+                : null)
+            ->paginated(false)
+            ->extraAttributes(['class' => 'sipokat-widget-gulir']);
     }
 }

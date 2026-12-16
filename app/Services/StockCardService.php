@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Medicine;
 use App\Models\MedicineStock;
+use App\Support\Tanggal;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
@@ -28,30 +29,18 @@ class StockCardService
                 'total_debit' => $detailData->sum('debit'),
                 'total_credit' => $detailData->sum('credit'),
                 'net_movement' => $closingStock - $openingStock,
-            ]
+            ],
         ];
     }
 
     public function calculateOpeningStock(int $medicineId, ?Carbon $startDate = null): float
     {
-        if (!$startDate) {
+        if (! $startDate) {
             return 0;
         }
 
         $query = MedicineStock::where('medicine_id', $medicineId)
-            ->where('date', '<', $startDate)
-            ->where(function ($q) {
-                $q->whereHas('receiveOrder', fn($r) => $r->whereNull('deleted_at'))
-                    ->orWhereNull('receive_order_id');
-            })
-            ->where(function ($q) {
-                $q->whereHas('medicineStockOpname', fn($r) => $r->whereNull('deleted_at'))
-                    ->orWhereNull('medicine_stock_opname_id');
-            })
-            ->where(function ($q) {
-                $q->whereHas('order', fn($r) => $r->whereNull('deleted_at'))
-                    ->orWhereNull('order_id');
-            });
+            ->where('date', '<', $startDate);
 
         $totalIn = $query->clone()
             ->where('type_account', 'D')
@@ -71,26 +60,10 @@ class StockCardService
         ?int $supplierId = null
     ): Collection {
         $query = MedicineStock::where('medicine_id', $medicineId)
-            ->where(function ($q) {
-                $q->where(function ($sub) {
-                    $sub->whereHas('receiveOrder')
-                        ->orWhereNull('receive_order_id');
-                });
-
-                $q->where(function ($sub) {
-                    $sub->whereHas('medicineStockOpname')
-                        ->orWhereNull('medicine_stock_opname_id');
-                });
-
-                $q->where(function ($sub) {
-                    $sub->whereHas('order')
-                        ->orWhereNull('order_id');
-                });
-            })
             ->with([
-                'receiveOrder' => fn($q) => $q->whereNull('deleted_at')->with('supplier'),
+                'receiveOrder.supplier',
                 'medicineStockOpname',
-                'order'
+                'order',
             ]);
 
         if ($startDate) {
@@ -126,11 +99,15 @@ class StockCardService
                 'id' => $transaction->id,
                 'reference_number' => $this->getReferenceNumber($transaction),
                 'supplier' => $this->getSupplierName($transaction),
-                'date' => $transaction->date->locale('id')->translatedFormat('d F Y'),
+                'date' => $transaction->date->translatedFormat(Tanggal::TAMPIL),
                 'refer_table' => $this->getReferTable($transaction),
                 'debit' => $debit,
                 'credit' => $credit,
                 'current_stock' => $runningStock,
+                'hpp' => $transaction->hpp,
+                'hpp_avg' => $transaction->hpp_avg,
+                'batch_number' => $transaction->batch_number,
+                'expired_date' => $transaction->expired_date?->translatedFormat(Tanggal::BULAN_TAHUN),
                 'record' => $transaction,
             ];
         });
@@ -148,15 +125,15 @@ class StockCardService
     public function getReferenceNumber($record): string
     {
         if ($record->receive_order_id) {
-            return str_pad($record->receiveOrder->receive_order_number, 6, '0', STR_PAD_LEFT);
+            return (string) $record->receiveOrder->receive_order_number;
         }
 
         if ($record->medicine_stock_opname_id) {
-            return str_pad($record->medicineStockOpname->opname_number, 6, '0', STR_PAD_LEFT);
+            return (string) $record->medicineStockOpname->opname_number;
         }
 
         if ($record->order_id) {
-            return str_pad($record->order->order_code, 6, '0', STR_PAD_LEFT);
+            return (string) $record->order->order_code;
         }
 
         return '-';
@@ -199,19 +176,7 @@ class StockCardService
     public function calculateStockUpToDate(int $medicineId, Carbon $endDate): float
     {
         $query = MedicineStock::where('medicine_id', $medicineId)
-            ->where('date', '<=', $endDate)
-            ->where(function ($q) {
-                $q->whereHas('receiveOrder', fn($r) => $r->whereNull('deleted_at'))
-                    ->orWhereNull('receive_order_id');
-            })
-            ->where(function ($q) {
-                $q->whereHas('medicineStockOpname', fn($r) => $r->whereNull('deleted_at'))
-                    ->orWhereNull('medicine_stock_opname_id');
-            })
-            ->where(function ($q) {
-                $q->whereHas('order', fn($r) => $r->whereNull('deleted_at'))
-                    ->orWhereNull('order_id');
-            });
+            ->where('date', '<=', $endDate);
 
         $totalIn = (clone $query)
             ->where('type_account', 'D')
@@ -227,12 +192,14 @@ class StockCardService
     public function getInitStockForPeriod(int $medicineId, int $year, int $month): float
     {
         $startDate = Carbon::create($year, $month, 1)->startOfMonth();
+
         return $this->calculateOpeningStock($medicineId, $startDate);
     }
 
     public function getCurrentStockForPeriod(int $medicineId, int $year, int $month): float
     {
         $endDate = Carbon::create($year, $month, 1)->endOfMonth();
+
         return $this->calculateStockUpToDate($medicineId, $endDate);
     }
 
@@ -253,8 +220,8 @@ class StockCardService
         return [
             'medicine_name' => $medicineName,
             'period' => [
-                'start' => $startDate?->format('d/m/Y'),
-                'end' => $endDate?->format('d/m/Y'),
+                'start' => $startDate?->translatedFormat(Tanggal::TAMPIL),
+                'end' => $endDate?->translatedFormat(Tanggal::TAMPIL),
             ],
             'opening_stock' => $stockData['opening_stock'],
             'details' => $stockData['transactions']->map(function ($item) {
@@ -273,33 +240,67 @@ class StockCardService
         ];
     }
 
-    public function getAvailableStock(int $medicineId)
+    public function physicalStock(int $medicineId): int
     {
-        $baseQuery = MedicineStock::where('medicine_id', $medicineId)
-            ->where(function ($q) {
-                $q->whereHas('receiveOrder')
-                    ->orWhereNull('receive_order_id');
-            })
-            ->where(function ($q) {
-                $q->whereHas('medicineStockOpname')
-                    ->orWhereNull('medicine_stock_opname_id');
-            })
-            ->where(function ($q) {
-                $q->whereHas('order')
-                    ->orWhereNull('order_id');
-            });
+        $base = MedicineStock::where('medicine_id', $medicineId);
 
-        $totalIn = (clone $baseQuery)->where('type_account', 'D')->sum('qty') ?? 0;
-        $totalOut = (clone $baseQuery)->where('type_account', 'C')->sum('qty') ?? 0;
+        $totalIn = (clone $base)->where('type_account', 'D')->sum('qty');
+        $totalOut = (clone $base)->where('type_account', 'C')->sum('qty');
 
-        return (float) ($totalIn - $totalOut);
+        return (int) ($totalIn - $totalOut);
+    }
+
+    public function layers(int $medicineId): Collection
+    {
+        return MedicineStock::layers()
+            ->where('medicine_id', $medicineId)
+            ->withSum('consumptions', 'qty')
+            ->orderByRaw('CASE WHEN expired_date IS NULL THEN 0 ELSE 1 END')
+            ->orderBy('expired_date')
+            ->orderBy('id')
+            ->get();
+    }
+
+    public function sellableLayers(int $medicineId): Collection
+    {
+        return $this->layers($medicineId)
+            ->filter(fn (MedicineStock $l) => $l->remaining > 0 && ! $l->isExpired())
+            ->values();
+    }
+
+    public function availableStock(int $medicineId): int
+    {
+        $fromLayers = $this->sellableLayers($medicineId)->sum('remaining');
+
+        $unattributed = (int) MedicineStock::where('medicine_id', $medicineId)
+            ->where('type_account', 'C')
+            ->whereNull('layer_stock_id')
+            ->sum('qty');
+
+        return max(0, (int) $fromLayers - $unattributed);
+    }
+
+    public function getAvailableStock(int $medicineId): float
+    {
+        return (float) $this->availableStock($medicineId);
+    }
+
+    public function currentHpp(int $medicineId): ?int
+    {
+        $avg = MedicineStock::where('medicine_id', $medicineId)
+            ->whereNotNull('hpp_avg')
+            ->orderByDesc('date')
+            ->orderByDesc('id')
+            ->value('hpp_avg');
+
+        return $avg === null ? null : (int) $avg;
     }
 
     public function getAvailableStockLabel(int $medicineId): string
     {
         $medicine = Medicine::findOrFail($medicineId);
 
-        $currentStock = $this->getAvailableStock($medicineId);
+        $currentStock = $this->availableStock($medicineId);
         $minimumStock = $medicine->min_stock;
 
         if ($currentStock <= 0) {

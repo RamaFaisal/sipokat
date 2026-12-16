@@ -4,6 +4,9 @@ namespace App\Filament\Pages;
 
 use App\Models\Medicine;
 use App\Models\OrderItem;
+use App\Support\Tanggal;
+use Barryvdh\DomPDF\Facade\Pdf;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\TextInput;
@@ -12,7 +15,6 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;
-use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -25,18 +27,16 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class LaporanMoving extends Page implements HasSchemas
 {
-    use InteractsWithSchemas;
     use HasPageShield;
+    use InteractsWithSchemas;
 
     protected string $view = 'filament.pages.laporan-moving';
 
     protected static ?string $title = 'Laporan Fast/Slow Moving';
 
-    protected static ?string $navigationLabel = 'Fast / Slow Moving';
+    protected static bool $shouldRegisterNavigation = false;
 
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowsRightLeft;
-
-    protected static string|\UnitEnum|null $navigationGroup = 'Laporan';
 
     protected static ?int $navigationSort = 2;
 
@@ -68,20 +68,24 @@ class LaporanMoving extends Page implements HasSchemas
         return $schema
             ->components([
                 Section::make('Filter Periode')
-                    ->description('Periode analisis penjualan obat. Default 90 hari ke belakang.')
+                    ->description('Periode analisis penjualan obat, bawaan 90 hari ke belakang. Hasil langsung menyesuaikan begitu filter diubah.')
                     ->columns(3)
                     ->schema([
                         DatePicker::make('period_start')
                             ->label('Mulai')
                             ->required()
                             ->native(false)
-                            ->maxDate(now()),
+                            ->maxDate(now())
+                            ->live()
+                            ->afterStateUpdated(fn () => $this->generate()),
                         DatePicker::make('period_end')
                             ->label('Sampai')
                             ->required()
                             ->native(false)
                             ->maxDate(now())
-                            ->afterOrEqual('period_start'),
+                            ->afterOrEqual('period_start')
+                            ->live()
+                            ->afterStateUpdated(fn () => $this->generate()),
                         TextInput::make('top_n')
                             ->label('Tampilkan Top N')
                             ->numeric()
@@ -89,6 +93,8 @@ class LaporanMoving extends Page implements HasSchemas
                             ->minValue(5)
                             ->maxValue(100)
                             ->required()
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(fn () => $this->generate())
                             ->helperText('Jumlah obat tertinggi di tiap kategori (fast / slow / dead stock).'),
                     ]),
             ])
@@ -99,8 +105,8 @@ class LaporanMoving extends Page implements HasSchemas
     {
         return [
             Action::make('generate')
-                ->label('Analisis Sekarang')
-                ->icon(Heroicon::OutlinedPlay)
+                ->label('Muat Ulang')
+                ->icon(Heroicon::OutlinedArrowPath)
                 ->color('primary')
                 ->action('generate'),
             Action::make('export')
@@ -108,6 +114,12 @@ class LaporanMoving extends Page implements HasSchemas
                 ->icon(Heroicon::OutlinedDocumentArrowDown)
                 ->color('success')
                 ->action('exportExcel')
+                ->visible(fn () => $this->fastMoving->isNotEmpty() || $this->slowMoving->isNotEmpty()),
+            Action::make('exportPdf')
+                ->label('Export PDF')
+                ->icon(Heroicon::OutlinedDocumentText)
+                ->color('danger')
+                ->action('exportPdf')
                 ->visible(fn () => $this->fastMoving->isNotEmpty() || $this->slowMoving->isNotEmpty()),
         ];
     }
@@ -119,17 +131,15 @@ class LaporanMoving extends Page implements HasSchemas
         $end = Carbon::parse($data['period_end'])->endOfDay();
         $topN = (int) $data['top_n'];
 
-        $days = max(1, $start->diffInDays($end) + 1);
+        $days = max(1, (int) $start->copy()->startOfDay()->diffInDays($end->copy()->startOfDay()) + 1);
 
-        // Aggregate semua medicines aktif dengan penjualan dalam periode
         $salesAgg = OrderItem::query()
             ->whereHas('order', fn ($q) => $q
-                ->whereBetween('order_date', [$start->toDateString(), $end->toDateString()])
-                ->where('status', '!=', 'cancelled'))
+                ->whereDate('order_date', '>=', $start->toDateString())->whereDate('order_date', '<=', $end->toDateString()))
             ->select(
                 'medicine_id',
                 DB::raw('SUM(qty) as total_qty'),
-                DB::raw('SUM(total) as total_value'),
+                DB::raw('SUM(qty * price) as total_value'),
                 DB::raw('COUNT(DISTINCT order_id) as transaksi'),
             )
             ->groupBy('medicine_id')
@@ -152,7 +162,7 @@ class LaporanMoving extends Page implements HasSchemas
                 'name' => $m->name,
                 'category' => $m->category?->name ?? '-',
                 'unit' => $m->unit?->alias ?? $m->unit?->name ?? '-',
-                'current_stock' => $m->currentStock(),
+                'current_stock' => $m->availableStock(),
                 'total_qty' => $totalQty,
                 'monthly_avg' => $monthlyAvg,
                 'total_value' => (float) ($sale->total_value ?? 0),
@@ -160,14 +170,12 @@ class LaporanMoving extends Page implements HasSchemas
             ];
         });
 
-        // Fast moving: top N by monthly_avg (descending) yang punya transaksi
         $this->fastMoving = $rows
             ->where('total_qty', '>', 0)
             ->sortByDesc('monthly_avg')
             ->take($topN)
             ->values();
 
-        // Slow moving: yang ada transaksi tapi sedikit (≤ 20/bln per Tabel 3.6 PDF = score 1)
         $this->slowMoving = $rows
             ->where('total_qty', '>', 0)
             ->filter(fn ($r) => $r['monthly_avg'] < 20)
@@ -175,7 +183,6 @@ class LaporanMoving extends Page implements HasSchemas
             ->take($topN)
             ->values();
 
-        // Dead stock: tidak ada transaksi sama sekali dalam periode
         $this->deadStock = $rows
             ->where('total_qty', 0)
             ->sortByDesc('current_stock')
@@ -183,12 +190,47 @@ class LaporanMoving extends Page implements HasSchemas
             ->values();
 
         $this->meta = [
-            'periode' => $start->format('d M Y') . ' s/d ' . $end->format('d M Y'),
+            'periode' => $start->translatedFormat(Tanggal::TAMPIL).' s/d '.$end->translatedFormat(Tanggal::TAMPIL),
             'days' => $days,
             'total_obat_aktif' => $allMedicines->count(),
             'obat_dengan_transaksi' => $rows->where('total_qty', '>', 0)->count(),
             'obat_tanpa_transaksi' => $rows->where('total_qty', 0)->count(),
         ];
+    }
+
+    public function exportPdf()
+    {
+        if ($this->fastMoving->isEmpty() && $this->slowMoving->isEmpty() && $this->deadStock->isEmpty()) {
+            return;
+        }
+
+        $pdf = Pdf::loadView('pdf.laporan-moving', [
+            'meta' => $this->meta,
+            'topN' => (int) ($this->data['top_n'] ?? 20),
+            'printedAt' => now()->translatedFormat(Tanggal::TAMPIL_JAM),
+            'sections' => [
+                [
+                    'title' => 'FAST MOVING',
+                    'hint' => 'permintaan bulanan tertinggi',
+                    'rows' => $this->fastMoving,
+                ],
+                [
+                    'title' => 'SLOW MOVING',
+                    'hint' => 'ada transaksi, permintaan di bawah 20 per bulan',
+                    'rows' => $this->slowMoving,
+                ],
+                [
+                    'title' => 'DEAD STOCK',
+                    'hint' => 'tanpa transaksi sepanjang periode',
+                    'rows' => $this->deadStock,
+                ],
+            ],
+        ])->setPaper('a4', 'landscape');
+
+        return response()->streamDownload(
+            fn () => print ($pdf->output()),
+            'fast_slow_moving_'.now()->format('Ymd_His').'.pdf',
+        );
     }
 
     public function exportExcel()
@@ -197,7 +239,7 @@ class LaporanMoving extends Page implements HasSchemas
             return;
         }
 
-        $spreadsheet = new Spreadsheet();
+        $spreadsheet = new Spreadsheet;
         $spreadsheet->removeSheetByIndex(0);
 
         foreach ([
@@ -208,7 +250,7 @@ class LaporanMoving extends Page implements HasSchemas
             $sheet = $spreadsheet->createSheet();
             $sheet->setTitle($sheetName);
 
-            $sheet->setCellValue('A1', strtoupper($sheetName) . ' — ' . $this->meta['periode']);
+            $sheet->setCellValue('A1', strtoupper($sheetName).' '.$this->meta['periode']);
             $sheet->mergeCells('A1:H1');
             $sheet->getStyle('A1')->applyFromArray([
                 'font' => ['bold' => true, 'size' => 13],
@@ -238,8 +280,8 @@ class LaporanMoving extends Page implements HasSchemas
             }
 
             if ($row > 4) {
-                $sheet->getStyle("A3:H" . ($row - 1))->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
-                $sheet->getStyle("H4:H" . ($row - 1))->getNumberFormat()->setFormatCode('#,##0');
+                $sheet->getStyle('A3:H'.($row - 1))->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+                $sheet->getStyle('H4:H'.($row - 1))->getNumberFormat()->setFormatCode('#,##0');
             }
 
             foreach (range('A', 'H') as $col) {
@@ -253,6 +295,6 @@ class LaporanMoving extends Page implements HasSchemas
 
         return response()->streamDownload(function () use ($writer) {
             $writer->save('php://output');
-        }, 'fast_slow_moving_' . now()->format('Ymd_His') . '.xlsx');
+        }, 'fast_slow_moving_'.now()->format('Ymd_His').'.xlsx');
     }
 }

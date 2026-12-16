@@ -3,13 +3,11 @@
 namespace App\Filament\Resources\Orders\Pages;
 
 use App\Filament\Resources\Orders\OrderResource;
-use App\Models\Medicine;
-use App\Models\MedicineStock;
-use App\Services\StockCardService;
+use App\Models\Order;
+use App\Services\StockMovementService;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
+use Filament\Support\Exceptions\Halt;
 
 class CreateOrder extends CreateRecord
 {
@@ -18,67 +16,23 @@ class CreateOrder extends CreateRecord
     protected function mutateFormDataBeforeCreate(array $data): array
     {
         $data['created_by'] = auth()->id();
-        $data['status'] = 'paid';
+        $data['grand_total'] = collect($this->data['items'] ?? [])
+            ->sum(fn ($row) => ((int) ($row['qty'] ?? 0)) * (\App\Filament\Forms\PackLine::toNumber($row['price'] ?? null) ?? 0));
 
         return $data;
     }
 
-    protected function handleRecordCreation(array $data): Model
-    {
-        try {
-            return DB::transaction(function () use ($data) {
-                $stockService = app(StockCardService::class);
-                $items = $this->data['items'] ?? [];
-
-                if (empty($items)) {
-                    throw new \Exception('Order harus memiliki minimal 1 item.');
-                }
-
-                foreach ($items as $item) {
-                    $medicine = Medicine::findOrFail($item['medicine_id']);
-                    $available = $stockService->getAvailableStock($medicine->id);
-
-                    if ((float) $item['qty'] > $available) {
-                        throw new \Exception(
-                            "Stok {$medicine->name} {$medicine->dosage} tidak mencukupi (tersedia: {$available}, diminta: {$item['qty']})"
-                        );
-                    }
-                }
-
-                $order = parent::handleRecordCreation($data);
-
-                foreach ($order->items as $item) {
-                    MedicineStock::create([
-                        'medicine_id' => $item->medicine_id,
-                        'qty' => $item->qty,
-                        'type_account' => 'C',
-                        'date' => $order->order_date,
-                        'hpp' => $item->price,
-                        'order_id' => $order->id,
-                        'description' => 'Penjualan '.$order->order_code,
-                        'created_by' => auth()->id(),
-                    ]);
-                }
-
-                return $order;
-            });
-        } catch (\Throwable $e) {
-            Notification::make()
-                ->danger()
-                ->title('Gagal membuat Order')
-                ->body($e->getMessage())
-                ->send();
-
-            throw $e;
-        }
-    }
-
     protected function afterCreate(): void
     {
-        $stockService = app(StockCardService::class);
+        $order = $this->record;
 
-        foreach ($this->record->items as $item) {
-            $stockService->updateMedicineStockStatus($item->medicine_id);
+        try {
+            $movement = app(StockMovementService::class);
+            $movement->refreshStockStatus($movement->recordSale($order));
+        } catch (\RuntimeException $e) {
+            Notification::make()->danger()->title('Penjualan dibatalkan')->body($e->getMessage())->persistent()->send();
+
+            throw (new Halt)->rollBackDatabaseTransaction();
         }
     }
 

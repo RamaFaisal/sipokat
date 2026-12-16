@@ -19,7 +19,6 @@
             padding: 20px 30px;
         }
 
-        /* Header */
         .header {
             display: table;
             width: 100%;
@@ -60,7 +59,6 @@
             margin-top: 2px;
         }
 
-        /* Info Section */
         .info-section {
             display: table;
             width: 100%;
@@ -85,7 +83,6 @@
             margin-bottom: 8px;
         }
 
-        /* Table */
         .items-table {
             width: 100%;
             border-collapse: collapse;
@@ -122,7 +119,6 @@
             text-align: center;
         }
 
-        /* Summary */
         .summary-section {
             display: table;
             width: 100%;
@@ -164,7 +160,6 @@
             padding-top: 8px;
         }
 
-        /* Notes */
         .notes-section {
             margin-top: 15px;
             padding: 10px 15px;
@@ -184,7 +179,6 @@
             color: #555;
         }
 
-        /* Reference Badge */
         .po-reference {
             display: inline-block;
             background-color: #dbeafe;
@@ -195,7 +189,6 @@
             font-weight: bold;
         }
 
-        /* Footer */
         .footer {
             margin-top: 30px;
             display: table;
@@ -222,7 +215,6 @@
             font-weight: bold;
         }
 
-        /* Print info */
         .print-info {
             margin-top: 20px;
             text-align: center;
@@ -233,7 +225,6 @@
 </head>
 <body>
     <div class="container">
-        {{-- Header --}}
         <div class="header">
             <div class="header-left">
                 <div class="company-name">SIPOKAT</div>
@@ -245,14 +236,13 @@
             </div>
         </div>
 
-        {{-- Info Section --}}
         <div class="info-section">
             <div class="info-col">
                 <div class="info-label">Supplier</div>
                 <div class="info-value">{{ $record->supplier->name ?? '-' }}</div>
 
                 <div class="info-label">Tanggal Penerimaan</div>
-                <div class="info-value">{{ $record->receive_date?->format('d F Y') ?? '-' }}</div>
+                <div class="info-value">{{ $record->receive_date?->translatedFormat(\App\Support\Tanggal::TAMPIL) ?? '-' }}</div>
             </div>
             <div class="info-col">
                 <div class="info-label">Referensi PO</div>
@@ -260,63 +250,80 @@
                     <span class="po-reference">{{ $record->purchaseOrder->po_number ?? '-' }}</span>
                 </div>
 
-                <div class="info-label">Status</div>
-                <div class="info-value">{{ ucfirst($record->status ?? '-') }}</div>
+                <div class="info-label">Nomor Faktur PBF</div>
+                <div class="info-value">{{ $record->invoice_number ?? '-' }}</div>
             </div>
         </div>
 
-        {{-- Items Table --}}
         <table class="items-table">
             <thead>
                 <tr>
                     <th style="width: 5%;">No</th>
-                    <th style="width: 40%;">Nama Obat</th>
-                    <th class="text-center" style="width: 15%;">Qty Diterima</th>
-                    <th class="text-right" style="width: 20%;">Harga</th>
-                    <th class="text-right" style="width: 20%;">Subtotal</th>
+                    <th style="width: 31%;">Nama Obat</th>
+                    <th style="width: 16%;">Batch / ED</th>
+                    <th class="text-center" style="width: 14%;">Jumlah</th>
+                    <th class="text-right" style="width: 17%;">@Harga</th>
+                    <th class="text-right" style="width: 17%;">Jml. Harga</th>
                 </tr>
             </thead>
             <tbody>
-                @php $totalAmount = 0; @endphp
+                @php
+                    $totalAmount = 0;
+                    $ppnRate = app(\App\Settings\GeneralSettings::class)->ppn_rate;
+                @endphp
                 @foreach ($record->items as $index => $item)
-                    @php $subtotal = $item->qty * $item->price; $totalAmount += $subtotal; @endphp
+                    @php
+                        $packPrice = $item->pack_price !== null
+                            ? (float) $item->pack_price
+                            : \App\Filament\Forms\PackLine::packPrice($item->price, $item->pack_size);
+                        $subtotal = $item->pack_qty * $packPrice;
+                        $totalAmount += $subtotal;
+                    @endphp
                     <tr>
                         <td>{{ $index + 1 }}</td>
                         <td>
                             {{ $item->medicine->name ?? '-' }}
-                            @if($item->medicine?->dosage)
-                                <br><small style="color: #888;">{{ $item->medicine->dosage }}</small>
-                            @endif
                         </td>
-                        <td class="text-center">{{ $item->qty }}</td>
-                        <td class="text-right">Rp {{ number_format($item->price, 0, ',', '.') }}</td>
+                        <td>{{ $item->batch_number }} / {{ $item->expired_date?->translatedFormat(\App\Support\Tanggal::BULAN_TAHUN) }}</td>
+                        <td class="text-center">{{ $item->pack_qty }} {{ $item->packUnit->name ?? '' }}@if ($item->pack_size > 1) <small>(isi {{ $item->pack_size }})</small>@endif</td>
+                        <td class="text-right">Rp {{ number_format($packPrice, 0, ',', '.') }}</td>
                         <td class="text-right">Rp {{ number_format($subtotal, 0, ',', '.') }}</td>
                     </tr>
                 @endforeach
             </tbody>
         </table>
 
-        {{-- Summary --}}
         <div class="summary-section">
             <div class="summary-left">
-                @if($record->description)
-                    <div class="notes-section">
-                        <div class="notes-title">Keterangan</div>
-                        <div class="notes-text">{{ $record->description }}</div>
-                    </div>
-                @endif
+                <div class="notes-section">
+                    <div class="notes-title">Keterangan</div>
+                    <div class="notes-text">@if ($ppnRate > 0)Harga sudah termasuk PPN sesuai faktur PBF. DPP dan PPN di samping adalah pecahan dari total (tarif {{ $ppnRate }}%), bukan tambahan.@else Tarif PPN di Pengaturan diatur 0%, jadi total di samping ditulis apa adanya tanpa pemecahan DPP dan PPN.@endif</div>
+                </div>
             </div>
             <div class="summary-right">
                 <table class="summary-table">
+                    @if ($ppnRate > 0)
+                        @php
+                            $dpp = $totalAmount / (1 + $ppnRate / 100);
+                            $ppn = $totalAmount - $dpp;
+                        @endphp
+                        <tr>
+                            <td class="label">Dasar Pengenaan Pajak</td>
+                            <td class="value">Rp {{ number_format($dpp, 0, ',', '.') }}</td>
+                        </tr>
+                        <tr>
+                            <td class="label">PPN {{ $ppnRate }}%</td>
+                            <td class="value">Rp {{ number_format($ppn, 0, ',', '.') }}</td>
+                        </tr>
+                    @endif
                     <tr class="grand-total">
-                        <td class="label">Total Penerimaan</td>
+                        <td class="label">Total</td>
                         <td class="value">Rp {{ number_format($totalAmount, 0, ',', '.') }}</td>
                     </tr>
                 </table>
             </div>
         </div>
 
-        {{-- Signature --}}
         <div class="footer">
             <div class="footer-col">
                 <div class="sign-label">Diterima Oleh</div>
@@ -331,7 +338,7 @@
         </div>
 
         <div class="print-info">
-            Dicetak pada {{ now()->format('d/m/Y H:i') }} - SIPOKAT
+            Dicetak pada {{ now()->translatedFormat(\App\Support\Tanggal::TAMPIL_JAM) }} - SIPOKAT
         </div>
     </div>
 </body>

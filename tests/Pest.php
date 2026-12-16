@@ -1,47 +1,165 @@
 <?php
 
-/*
-|--------------------------------------------------------------------------
-| Test Case
-|--------------------------------------------------------------------------
-|
-| The closure you provide to your test functions is always bound to a specific PHPUnit test
-| case class. By default, that class is "PHPUnit\Framework\TestCase". Of course, you may
-| need to change it using the "pest()" function to bind a different classes or traits.
-|
-*/
+use App\Models\Medicine;
+use App\Models\MedicineCategories;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\PurchaseOrder;
+use App\Models\ReceiveOrder;
+use App\Models\ReceiveOrderItem;
+use App\Models\Supplier;
+use App\Models\Unit;
 
 pest()->extend(Tests\TestCase::class)
- // ->use(Illuminate\Foundation\Testing\RefreshDatabase::class)
+    ->use(Illuminate\Foundation\Testing\RefreshDatabase::class)
     ->in('Feature');
 
-/*
-|--------------------------------------------------------------------------
-| Expectations
-|--------------------------------------------------------------------------
-|
-| When you're writing tests, you often need to check that values meet certain conditions. The
-| "expect()" function gives you access to a set of "expectations" methods that you can use
-| to assert different things. Of course, you may extend the Expectation API at any time.
-|
-*/
-
-expect()->extend('toBeOne', function () {
-    return $this->toBe(1);
-});
-
-/*
-|--------------------------------------------------------------------------
-| Functions
-|--------------------------------------------------------------------------
-|
-| While Pest is very powerful out-of-the-box, you may have some testing code specific to your
-| project that you don't want to repeat in every file. Here you can also expose helpers as
-| global functions to help you to reduce the number of lines of code in your test files.
-|
-*/
-
-function something()
+function seedMasterFixtures(): void
 {
-    // ..
+    test()->unit = Unit::create(['name' => 'Strip', 'alias' => 'STR']);
+
+    test()->category = MedicineCategories::create([
+        'name' => 'Obat Bebas',
+        'alias' => 'OBB',
+        'description' => 'fixture',
+    ]);
+
+    test()->supplier = Supplier::create([
+        'code' => 'PBF-001',
+        'name' => 'PBF Fixture',
+        'status' => 'active',
+    ]);
+}
+
+function makeMedicine(array $overrides = []): Medicine
+{
+    static $seq = 0;
+    $seq++;
+
+    return Medicine::create(array_merge([
+        'name' => 'OBAT FIXTURE '.$seq.' 500MG',
+        'category_id' => test()->category->id,
+        'unit_id' => test()->unit->id,
+        'pack_unit_id' => test()->unit->id,
+        'pack_size' => 1,
+        'min_stock' => 20,
+    ], $overrides));
+}
+
+function makePurchaseOrder(): PurchaseOrder
+{
+    static $seq = 0;
+    $seq++;
+
+    return PurchaseOrder::create([
+        'po_number' => sprintf('PO-FIX-%04d', $seq),
+        'supplier_id' => test()->supplier->id,
+        'po_date' => now()->toDateString(),
+    ]);
+}
+
+function makeReceiveOrder(
+    Medicine $medicine,
+    int $qty,
+    ?string $expiredDate = null,
+    string $batch = 'B-001',
+    ?PurchaseOrder $purchaseOrder = null,
+): ReceiveOrder {
+    static $seq = 0;
+    $seq++;
+
+    $receiveOrder = ReceiveOrder::create([
+        'receive_order_number' => sprintf('RO-FIX-%04d', $seq),
+        'purchase_order_id' => $purchaseOrder?->id,
+        'supplier_id' => test()->supplier->id,
+        'invoice_number' => sprintf('INV-FIX-%04d', $seq),
+        'receive_date' => now()->toDateString(),
+    ]);
+
+    ReceiveOrderItem::create([
+        'receive_order_id' => $receiveOrder->id,
+        'medicine_id' => $medicine->id,
+        'medicine_name' => $medicine->name,
+        'pack_unit_id' => $medicine->unit_id,
+        'pack_size' => 1,
+        'pack_qty' => $qty,
+        'qty' => $qty,
+        'price' => FIXTURE_PURCHASE_PRICE,
+        'batch_number' => $batch,
+        'expired_date' => $expiredDate ?? now()->addYear()->startOfMonth()->toDateString(),
+    ]);
+
+    return $receiveOrder;
+}
+
+const FIXTURE_PURCHASE_PRICE = 5000;
+const FIXTURE_SALE_PRICE = 7500;
+
+function makeOrder(Medicine $medicine, int $qty): Order
+{
+    static $seq = 0;
+    $seq++;
+
+    $order = Order::create([
+        'order_code' => sprintf('ORD-FIX-%04d', $seq),
+        'order_date' => now()->toDateString(),
+        'grand_total' => $qty * FIXTURE_SALE_PRICE,
+    ]);
+
+    OrderItem::create([
+        'order_id' => $order->id,
+        'medicine_id' => $medicine->id,
+        'medicine_name' => $medicine->name,
+        'qty' => $qty,
+        'price' => FIXTURE_SALE_PRICE,
+    ]);
+
+    return $order;
+}
+
+function receiveInto(Medicine $medicine, int $qty, ?string $expiredDate = null, string $batch = 'B-001'): ReceiveOrder
+{
+    $receiveOrder = makeReceiveOrder($medicine, $qty, $expiredDate, $batch);
+    app(App\Services\StockMovementService::class)->recordReceipt($receiveOrder);
+
+    return $receiveOrder;
+}
+
+function sellFrom(Medicine $medicine, int $qty): Order
+{
+    $order = makeOrder($medicine, $qty);
+    app(App\Services\StockMovementService::class)->recordSale($order);
+
+    return $order;
+}
+
+function sawRun(
+    App\Services\SawCalculationService $service,
+    ?Illuminate\Support\Carbon $start = null,
+    ?Illuminate\Support\Carbon $end = null,
+): object {
+    $result = $service->calculate($start ?? today()->subDays(29), $end ?? today());
+
+    return (object) [
+        'total_alternatives' => $result['total_alternatives'],
+        'excluded_count' => $result['excluded_count'],
+        'column_stats' => $result['column_stats'],
+        'results' => collect($result['rows'])->map(fn (array $row) => new Illuminate\Support\Fluent($row)),
+    ];
+}
+
+function firstRowKey(\Livewire\Features\SupportTesting\Testable $c, string $repeater): string|int
+{
+    return array_key_first($c->get("data.{$repeater}") ?? []) ?? 0;
+}
+
+function firstRow(\Livewire\Features\SupportTesting\Testable $c, string $repeater, array $row): array
+{
+    $key = firstRowKey($c, $repeater);
+    $data = [];
+    foreach ($row as $field => $value) {
+        $data["{$repeater}.{$key}.{$field}"] = $value;
+    }
+
+    return $data;
 }

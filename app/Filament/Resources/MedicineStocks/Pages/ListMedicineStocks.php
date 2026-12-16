@@ -12,7 +12,6 @@ class ListMedicineStocks extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            // Read-only
         ];
     }
 }

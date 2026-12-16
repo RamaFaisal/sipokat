@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Filament\Forms\PackLine;
+use App\Services\StockMovementService;
+use App\Support\DocumentNumber;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -11,21 +14,32 @@ class ReceiveOrder extends Model
 {
     use SoftDeletes;
 
+    public const CODE_PREFIX = 'RO';
+
     protected $fillable = [
         'receive_order_number',
+        'invoice_number',
         'purchase_order_id',
         'supplier_id',
         'receive_date',
-        'description',
-        'status',
-        'late_arrival',
         'received_by',
     ];
 
     protected $casts = [
         'receive_date' => 'date',
-        'late_arrival' => 'boolean',
     ];
+
+    protected static function booted(): void
+    {
+        static::deleting(function (ReceiveOrder $doc) {
+            $movement = app(StockMovementService::class);
+            $movement->refreshStockStatus($movement->reverseReceipt($doc));
+        });
+
+        static::deleted(function (ReceiveOrder $doc) {
+            $doc->purchaseOrder?->refreshReceiveStatus();
+        });
+    }
 
     public function purchaseOrder(): BelongsTo
     {
@@ -45,5 +59,19 @@ class ReceiveOrder extends Model
     public function receiver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'received_by');
+    }
+
+    public function total(): float
+    {
+        return (float) $this->items->sum(
+            fn (ReceiveOrderItem $i) => $i->pack_qty * (
+                $i->pack_price !== null ? (float) $i->pack_price : PackLine::packPrice($i->price, $i->pack_size)
+            )
+        );
+    }
+
+    public static function nextNumber(?\DateTimeInterface $date = null): string
+    {
+        return DocumentNumber::next(self::CODE_PREFIX, 'receive_orders', 'receive_order_number', $date);
     }
 }

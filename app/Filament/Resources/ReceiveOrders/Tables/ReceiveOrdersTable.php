@@ -3,14 +3,18 @@
 namespace App\Filament\Resources\ReceiveOrders\Tables;
 
 use App\Models\ReceiveOrder;
+use App\Support\Tanggal;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
 use Filament\Actions\ExportAction;
 use Filament\Actions\ExportBulkAction;
+use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 
 class ReceiveOrdersTable
@@ -18,43 +22,45 @@ class ReceiveOrdersTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with(['supplier', 'purchaseOrder', 'items']))
+            ->defaultSort('receive_date', 'desc')
             ->columns([
                 TextColumn::make('receive_order_number')
                     ->label('Nomor RO')
+                    ->searchable()
+                    ->sortable(),
+                TextColumn::make('invoice_number')
+                    ->label('Nomor faktur')
+                    ->searchable(),
+                TextColumn::make('supplier.code')
+                    ->label('PBF')
+                    ->tooltip(fn (ReceiveOrder $record) => $record->supplier?->name)
+                    ->sortable()
                     ->searchable(),
                 TextColumn::make('purchaseOrder.po_number')
-                    ->label('Nomor PO')
-                    ->sortable(),
-                TextColumn::make('supplier.name')
-                    ->label('Supplier')
+                    ->label('Dari PO')
+                    ->placeholder('-')
                     ->sortable(),
                 TextColumn::make('receive_date')
-                    ->label('Tanggal Penerimaan')
-                    ->date('d-m-Y')
+                    ->label('Tanggal terima')
+                    ->date(Tanggal::TAMPIL)
                     ->sortable(),
-                TextColumn::make('status')
-                    ->label('Status')
-                    ->sortable()
-                    ->badge()
-                    ->color(fn(string $state): string => match ($state) {
-                        'pending' => 'warning',
-                        'cancelled' => 'danger',
-                        'completed' => 'success',
-                    })
-                    ->formatStateUsing(fn(string $state): string => match ($state) {
-                        'pending' => 'Menunggu',
-                        'cancelled' => 'Dibatalkan',
-                        'completed' => 'Selesai',
-                    }),
+                TextColumn::make('total')
+                    ->label('Total faktur')
+                    ->state(fn (ReceiveOrder $record) => $record->total())
+                    ->money('IDR')
+                    ->alignEnd(),
             ])
             ->filters([
-                //
+                SelectFilter::make('supplier_id')
+                    ->label('PBF')
+                    ->relationship('supplier', 'name'),
             ])
             ->recordActions([
                 ActionGroup::make([
+                    EditAction::make()->label('Edit'),
                     Action::make('print_pdf')
                         ->label('Cetak')
-                        ->color('white')
                         ->icon('heroicon-s-printer')
                         ->modalContent(function ($record) {
                             $pdf = (new self)->previewProgressReportPdf($record);
@@ -63,22 +69,28 @@ class ReceiveOrdersTable
                         })
                         ->modalSubmitAction(false)
                         ->modalCancelAction(false),
-                ])
+                    DeleteAction::make()
+                        ->label('Hapus')
+                        ->using(function (ReceiveOrder $record) {
+                            try {
+                                return $record->delete();
+                            } catch (\RuntimeException $e) {
+                                Notification::make()->danger()->title('Tidak dapat dihapus')->body($e->getMessage())->persistent()->send();
+
+                                return false;
+                            }
+                        }),
+                ]),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
                     ExportBulkAction::make('export_receive_order')
-                        ->label('Ekspor Receive Order')
-                        ->exporter(
-                            \App\Filament\Exports\ReceiveOrderExporter::class,
-                        ),
+                        ->label('Export Excel')
+                        ->exporter(\App\Filament\Exports\ReceiveOrderExporter::class),
                 ]),
                 ExportAction::make('export_receive_order')
-                    ->label('Ekspor Receive Order')
-                    ->exporter(
-                        \App\Filament\Exports\ReceiveOrderExporter::class,
-                    ),
+                    ->label('Export Excel')
+                    ->exporter(\App\Filament\Exports\ReceiveOrderExporter::class),
             ]);
     }
 
@@ -87,7 +99,8 @@ class ReceiveOrdersTable
         $record->load([
             'supplier',
             'purchaseOrder',
-            'items.medicine',
+            'items.medicine.unit',
+            'items.packUnit',
         ]);
         $numberPo = $record->receive_order_number;
 

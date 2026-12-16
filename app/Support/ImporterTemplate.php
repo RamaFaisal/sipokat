@@ -10,12 +10,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ImporterTemplate
 {
-    /**
-     * Generate XLSX template file dari Filament Importer columns,
-     * berisi 1 baris header (label) + 1 baris contoh data.
-     *
-     * @param  class-string<\Filament\Actions\Imports\Importer>  $importerClass
-     */
     public static function xlsx(string $importerClass, string $filename): StreamedResponse
     {
         $columns = $importerClass::getColumns();
@@ -50,13 +44,6 @@ class ImporterTemplate
         ]);
     }
 
-    /**
-     * Generate CSV template file dari Filament Importer columns,
-     * berisi 1 baris header (label) + 1 baris contoh data.
-     * UTF-8 BOM disertakan agar Excel buka tanpa salah encoding.
-     *
-     * @param  class-string<\Filament\Actions\Imports\Importer>  $importerClass
-     */
     public static function csv(string $importerClass, string $filename): StreamedResponse
     {
         $columns = $importerClass::getColumns();
