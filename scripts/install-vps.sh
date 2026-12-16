@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Instalasi Sipokat di VPS Ubuntu 22.04/24.04 dari nol: PHP 8.4, Composer, Node.js,
+# Instalasi Sipokat di VPS Ubuntu 22.04/24.04 dari nol: PHP 8.3/8.4, Composer, Node.js,
 # MySQL 8, Nginx, kode aplikasi, database, cron, dan HTTPS (opsional).
 # Rincian tiap langkah: docs/deploy-vps.md
 #
@@ -42,7 +42,9 @@ DUMP_FILE="${DUMP_FILE:-}"   # wajib bila DATA_MODE=dump, contoh /root/sipokat.s
 # MySQL masing-masing sudah diatur ke Asia/Jakarta / +07:00.
 SET_SERVER_TIMEZONE="${SET_SERVER_TIMEZONE:-no}"
 
-PHP_VER="8.4"
+# Kosong = otomatis: Ubuntu 24.04 memakai PHP 8.3 bawaan repo Ubuntu (tanpa PPA),
+# rilis lain memakai PHP 8.4 dari PPA ondrej. Minimal 8.3 (syarat composer.lock).
+PHP_VER="${PHP_VER:-}"
 NODE_MAJOR="22"   # Vite 7 butuh Node 20.19+ atau 22.12+; Node 20 sudah EOL April 2026
 # =========================================================================
 
@@ -81,9 +83,20 @@ if (( mem_mb < 2048 )) && ! swapon --show | grep -q .; then
 fi
 
 # ------------------------------------------------------------------ PHP
-log "PHP ${PHP_VER} (PPA ondrej/php)"
-if ! grep -rq "ondrej/php" /etc/apt/sources.list.d/ 2>/dev/null; then
-  add-apt-repository -y ppa:ondrej/php
+if [[ -z "$PHP_VER" ]]; then
+  if [[ "${VERSION_CODENAME:-}" == "noble" ]]; then PHP_VER="8.3"; else PHP_VER="8.4"; fi
+fi
+
+if apt-cache show "php${PHP_VER}-fpm" >/dev/null 2>&1; then
+  log "PHP ${PHP_VER} (repo yang sudah ada)"
+else
+  # PPA ditambahkan manual, bukan lewat add-apt-repository: perintah itu memanggil
+  # api.launchpad.net yang tidak selalu bisa dijangkau dari VPS (misalnya Tencent Cloud).
+  log "PHP ${PHP_VER} (PPA ondrej/php)"
+  curl -fsSL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x14AA40EC0831756756D7F66C4F4EA0AAE5267A6C" \
+    | gpg --dearmor --yes -o /usr/share/keyrings/ondrej-php.gpg
+  echo "deb [signed-by=/usr/share/keyrings/ondrej-php.gpg] https://ppa.launchpadcontent.net/ondrej/php/ubuntu ${VERSION_CODENAME} main" \
+    > /etc/apt/sources.list.d/ondrej-php.list
   apt-get update -y
 fi
 apt-get install -y \
