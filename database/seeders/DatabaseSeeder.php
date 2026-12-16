@@ -18,6 +18,7 @@ class DatabaseSeeder extends Seeder
             FakturNpmSeeder::class,
             PurchaseOrderSeeder::class,
             SimulasiPenjualanSeeder::class,
+            TransaksiHarianSeeder::class,
         ]);
     }
 }
