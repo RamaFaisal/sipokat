@@ -1,0 +1,10 @@
+{
+"columns": ["group","name","locked","payload"],
+"rows": [
+  ["general","app_name",0,"\"Sipokat\""],
+  ["general","contact_email",0,"\"\""],
+  ["general","contact_phone",0,"\"\""],
+  ["general","website",0,"\"\""],
+  ["general","ppn_rate",0,"11"]
+]
+}

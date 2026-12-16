@@ -1,0 +1,16 @@
+{
+"columns": ["id","code","name","address","phone","fax","created_at","updated_at","status","deleted_at"],
+"rows": [
+  [1,"SUP001","Kimia Farma TD","Jakarta","021-123456",null,"2026-09-14 08:58:23","2026-09-14 08:58:23","active",null],
+  [2,"SUP002","Enseval","Bekasi","021-987654",null,"2026-09-14 08:58:23","2026-09-14 08:58:23","active",null],
+  [3,"NPM","PT. Nisa Permata Mulia","Jl. Demak–Jepara, Dukuh Genting, Desa Sedo, Kec. Demak, Kab. Demak","085640778829",null,"2026-09-14 11:25:24","2026-09-14 11:25:24","active",null],
+  [4,"KF","PT Kimia Farma","Jl. Tambak Aji No. 1A, Ngaliyan, Semarang","(024) 8664117","(024) 8664123","2026-09-14 22:39:47","2026-09-14 23:40:29","active",null],
+  [5,"EPM","PT Enseval Putera Megatrading Tbk","Jl. Tambak Aji No. 1A RT 1/12, Kel. Tambak Aji, Kec. Ngaliyan, Semarang","(024) 8664117","(024) 8664123","2026-09-14 23:35:29","2026-09-14 23:35:29","active",null],
+  [6,"AMS","PT Antar Mitra Sembada","Jl. Stadion Timur No. 8, Semarang","(0271) 351135, 48438",null,"2026-09-14 23:35:29","2026-09-14 23:35:29","active",null],
+  [7,"PV","PT Penta Valent","Jl. Plampitan No. 64, Kel. Kranggan, Kec. Semarang Tengah, Semarang","(0751) 21063, 21764","(0751) 34006","2026-09-14 23:35:29","2026-09-14 23:35:29","active",null],
+  [8,"MPI","PT Millenium Pharmacon International Tbk","Jl. Merapi 16 RT 01/01, Kel. Gajah Mungkur, Kec. Gajah Mungkur, Semarang","(024) 8446753","(024) 8312557","2026-09-14 23:35:29","2026-09-14 23:35:29","active",null],
+  [9,"FAN","PT Farmandika Al-Nur","Jl. Pucangsari Timur Raya No. 14, Demak","(024) 3566539",null,"2026-09-14 23:35:29","2026-09-14 23:35:29","active",null],
+  [10,"SBS","PT Sehat Bersama Sejahtera","Jl. A. Yani No. 97, Kudus","(0431) 52456, 52458",null,"2026-09-14 23:35:29","2026-09-14 23:35:29","active",null],
+  [11,"MS","Medika Sehat","Jl. Teunku umar 12",null,null,"2026-09-30 18:15:06","2026-09-30 18:15:06","active",null]
+]
+}

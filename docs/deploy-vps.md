@@ -24,7 +24,7 @@ composer install --no-dev --optimize-autoloader
 npm ci && npm run build
 cp .env.example .env && php artisan key:generate
 # .env: APP_ENV=production APP_DEBUG=false APP_URL=https://... DB_* sesuai §2 QUEUE_CONNECTION=sync
-php artisan migrate --force --seed        # peran, akun awal, master, 127 obat riil, faktur RO, contoh PO, simulasi penjualan
+php artisan migrate --force --seed        # peran, lalu snapshot data apotek + penjualan baru sampai hari ini
 # shield:generate sudah dipanggil RoleSeeder; jalankan manual hanya bila menambah resource/halaman baru
 php artisan optimize && php artisan route:clear   # Filament 4.0.0: cache rute membuat tombol login gagal
 chown -R www-data:www-data storage bootstrap/cache
@@ -38,7 +38,21 @@ perlu disusun manual di menu **Roles**. Basis data yang masih memakai nama lama
 (`super_admin` / `staff` / `manajer`) diganti namanya oleh migrasi
 `2026_09_24_000001_rename_roles_to_thesis_terms` penting untuk `mysqldump` dari mesin lokal (R2).
 
-`DatabaseSeeder` sekarang memuat semua menu sekaligus lewat `--seed` di atas tidak perlu lagi
+**Snapshot data apotek (sejak 2026-12-16).** Kalau `database/seeders/data/snapshot/` ada,
+`DatabaseSeeder` menjalankan `RoleSeeder` → `RiwayatSnapshotSeeder` → `TransaksiHarianSeeder`.
+`RiwayatSnapshotSeeder` memuat salinan basis data peneliti apa adanya (master, PO, RO, penjualan,
+kartu stok, opname; ID, tanggal, dan HPP asli, termasuk data uji yang ada di lokal), lalu
+`TransaksiHarianSeeder` menambah penjualan dari sehari setelah transaksi terakhir sampai hari seed
+dijalankan. Riwayat sampai tanggal snapshot jadi sama persis di lokal dan server, kapan pun seed
+dijalankan. Semua akun mendapat password `password` (hash tidak ikut snapshot karena repo publik).
+
+Memperbarui snapshot dari basis data lokal: `php artisan sipokat:snapshot:export`, jalankan tes,
+commit berkas JSON-nya. Menerapkannya di server yang sudah berisi data: backup dulu
+(`mysqldump`), lalu `php artisan migrate:fresh --force --seed` (seluruh isi basis data diganti).
+
+Tanpa folder snapshot, `DatabaseSeeder` kembali ke rantai di bawah ini.
+
+`DatabaseSeeder` (tanpa snapshot) memuat semua menu sekaligus lewat `--seed` di atas tidak perlu lagi
 memanggil seeder data riil satu-satu: `MedicineDataSeeder` (127 obat, dari
 `database/seeders/data/master-data-obat.csv` yang ikut git, **bukan** dari
 `storage/app/import/*` yang digitignore), `FakturNpmSeeder` (14 faktur NPM asli, digeser ke
@@ -46,7 +60,7 @@ bulan **saat seeder dijalankan**), `PurchaseOrderSeeder` (contoh PO), `SimulasiP
 (penjualan simulasi supaya C2 SAW tidak nol **bukan** data riil, tidak diberi penanda di data, harus
 dinyatakan begitu di naskah). Semua idempoten: mengulang `db:seed` tidak melipatgandakan data.
 
-**Penting untuk konsistensi Bab IV**: karena `FakturNpmSeeder` menggeser tanggal faktur ke bulan
+**Penting untuk konsistensi Bab IV** (hanya untuk rantai tanpa snapshot): karena `FakturNpmSeeder` menggeser tanggal faktur ke bulan
 saat *dijalankan*, hasil seed di server pada tanggal lain akan berbeda dari yang dibekukan di
 lokal. Kalau angka Bab IV sudah dibekukan (lihat `docs/rencana-sidang-2026-10.md` T2), **pindahkan
 data lewat `mysqldump` dari lokal**, bukan `--seed` ulang di server `--seed` di atas untuk deploy

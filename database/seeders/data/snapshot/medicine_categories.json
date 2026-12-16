@@ -1,0 +1,8 @@
+{
+"columns": ["id","name","alias","description","created_at","updated_at","deleted_at"],
+"rows": [
+  [1,"Obat Bebas","OBB","Obat yang dapat dibeli bebas tanpa resep dokter","2026-09-14 08:58:20","2026-09-14 08:58:20",null],
+  [2,"Obat Keras","OBK","Obat yang penyerahannya harus dengan resep dokter","2026-09-14 08:58:20","2026-09-14 08:58:20",null],
+  [4,"Alat Kesehatan","ALK","Alat kesehatan dan perbekalan non-obat","2026-09-14 08:58:23","2026-09-14 08:58:23",null]
+]
+}

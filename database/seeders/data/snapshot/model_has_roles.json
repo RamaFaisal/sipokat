@@ -1,0 +1,14 @@
+{
+"columns": ["role","model_type","model_id"],
+"rows": [
+  ["admin","App\\Models\\User",1],
+  ["petugas","App\\Models\\User",2],
+  ["pemilik","App\\Models\\User",3],
+  ["petugas","App\\Models\\User",4],
+  ["admin","App\\Models\\User",5],
+  ["petugas","App\\Models\\User",6],
+  ["petugas","App\\Models\\User",7],
+  ["petugas","App\\Models\\User",8],
+  ["pemilik","App\\Models\\User",10]
+]
+}

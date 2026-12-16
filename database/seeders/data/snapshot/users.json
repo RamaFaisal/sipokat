@@ -1,0 +1,14 @@
+{
+"columns": ["password","remember_token","id","name","email","email_verified_at","created_at","updated_at"],
+"rows": [
+  [null,null,1,"Admin","admin@sipokat.com","2026-09-14 08:58:22","2026-09-14 08:58:22","2026-12-07 21:28:12"],
+  [null,null,2,"Siti Rahmawati","sitirahmawati@sipokat.com","2026-09-14 08:58:23","2026-09-14 08:58:23","2026-12-07 21:27:39"],
+  [null,null,3,"Hendra Wijaya","hendrawijaya@sipokat.com","2026-09-14 08:58:23","2026-09-14 08:58:23","2026-12-07 21:27:39"],
+  [null,null,4,"Anita Puspitasari","anitapuspitasari@sipokat.com",null,"2026-09-30 18:13:25","2026-09-30 18:13:25"],
+  [null,null,5,"Dewi Lestari","dewilestari@sipokat.com","2026-12-07 21:13:24","2026-12-07 21:13:25","2026-12-07 21:27:39"],
+  [null,null,6,"Agus Prasetyo","agusprasetyo@sipokat.com","2026-12-07 21:13:25","2026-12-07 21:13:25","2026-12-07 21:27:39"],
+  [null,null,7,"Rina Kurniawati","rinakurniawati@sipokat.com","2026-12-07 21:13:25","2026-12-07 21:13:25","2026-12-07 21:27:39"],
+  [null,null,8,"Fajar Nugroho","fajarnugroho@sipokat.com","2026-12-07 21:13:25","2026-12-07 21:13:25","2026-12-07 21:27:39"],
+  [null,null,10,"Yuni Astuti","yuniastuti@sipokat.com","2026-12-07 21:13:26","2026-12-07 21:13:26","2026-12-07 21:27:39"]
+]
+}
