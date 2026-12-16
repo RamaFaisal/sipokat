@@ -250,6 +250,10 @@ esac
 
 php artisan storage:link || true
 php artisan optimize
+# Filament 4.0.0 baru mendaftarkan panel (dan komponen Livewire-nya) saat berkas rutenya
+# dimuat. Dengan cache rute, permintaan /livewire/update tidak memuatnya, sehingga tombol
+# login gagal dengan "Unable to find component: [filament.auth.pages.login]".
+php artisan route:clear
 
 chown -R www-data:www-data storage bootstrap/cache
 chmod -R ug+rwX storage bootstrap/cache

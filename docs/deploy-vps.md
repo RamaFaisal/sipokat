@@ -26,7 +26,7 @@ cp .env.example .env && php artisan key:generate
 # .env: APP_ENV=production APP_DEBUG=false APP_URL=https://... DB_* sesuai §2 QUEUE_CONNECTION=sync
 php artisan migrate --force --seed        # peran, akun awal, master, 127 obat riil, faktur RO, contoh PO, simulasi penjualan
 # shield:generate sudah dipanggil RoleSeeder; jalankan manual hanya bila menambah resource/halaman baru
-php artisan optimize
+php artisan optimize && php artisan route:clear   # Filament 4.0.0: cache rute membuat tombol login gagal
 chown -R www-data:www-data storage bootstrap/cache
 ```
 
@@ -91,7 +91,7 @@ antre tanpa pesan galat.
 
 ```bash
 git pull && composer install --no-dev --optimize-autoloader && npm ci && npm run build
-php artisan migrate --force && php artisan optimize
+php artisan migrate --force && php artisan optimize && php artisan route:clear
 ```
 
 Backup sebelum migrasi: `mysqldump -u sipokat -p sipokat > backup-$(date +%F).sql`.
